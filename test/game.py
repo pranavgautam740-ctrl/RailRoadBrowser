@@ -1,5 +1,6 @@
 """Run python test/game.py after npm run build, or pass a public game HTTPS URL."""
 import re
+import traceback
 import shutil
 import sys
 import threading
@@ -20,7 +21,15 @@ def play(address):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
         page.on("dialog", lambda dialog: dialog.accept())
-        page.goto(address)
+        response = page.goto(address)
+        assert response.ok, response.status
+        assert page.title().startswith("Ironvale")
+        page.on("requestfailed", lambda req: print("Request failure:", urlsplit(req.url).path,req.failure))
+        assert page.evaluate("""() => new Promise(resolve=>{
+          if(navigator.serviceWorker.controller)return resolve(true);
+          navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(true),{once:true});
+          setTimeout(()=>resolve(false),20000)
+        })"""), ("Offline cache failed to install",errors)
         panel = page.locator("aside")
 
         def click(*actions):
@@ -100,7 +109,14 @@ if __name__ == "__main__":
         url = urlsplit(sys.argv[1])
         if url.scheme != "https" or not url.hostname or url.username or url.password:
             raise SystemExit("Provide a public HTTPS game address without credentials")
-        play(sys.argv[1])
+        try:
+            play(sys.argv[1])
+        except Exception as error:
+            frames = traceback.extract_tb(error.__traceback__)
+            location = next(f for f in reversed(frames) if f.filename == __file__)
+            detail = " ".join(str(error).split())[:650].replace("%","%25")
+            print(f"::error file=test/game.py,line={location.lineno}::{type(error).__name__} {location.line} {detail}")
+            raise
     elif len(sys.argv) == 1:
         root = Path(__file__).resolve().parents[1] / "dist"
         if not (root / "index.html").is_file():
