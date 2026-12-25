@@ -1,0 +1,55 @@
+# Ironvale implementation and review
+
+[Play](https://pranavgautam740-ctrl.github.io/RailRoadBrowser/) · [Source](https://github.com/pranavgautam740-ctrl/RailRoadBrowser) · [Player guide](../README.md)
+
+This is a playable regional release. The complete studio brief remains open. Milestones 1–3 have a working foundation, 4–8 have partial coverage, 9 has a public deployment, and 10 has automated and agent review. No human playtest findings are claimed.
+
+## Design and architecture
+
+The aim is to fit a first operating railway into a short session and let the player grow into a network, factory owner or investor. Use readable paper-and-ink panels, gold selection highlights and detailed, oblique miniature scenery. Make costs explicit before a purchase. Keep initial orders easy and make advanced management optional. Nothing is earned by leaving the tab closed.
+
+- **World and simulation** — plain objects in world.js. Commands and fixed-day transitions in sim.js. operations.js handles shortest paths, engineering, service projections and motion. Validation checks typed fields, topology, financial identities and block separation. The same simulation runs in Node and the browser. [Model, assumptions and benchmarks](SIM.md).
+- **Client** — main.js coordinates the clock, commands, camera and UI. Panels and dialogs use native controls and compact SVG icons. Map.js caches and composites original scenery from scenery.js and interpolates trains independently of simulation days. Performance work must preserve simulation fidelity. No backend, native binaries or multiplayer.
+- **Persistence** — bounded JSON import, two generations per IndexedDB slot and in-memory migration. [Recovery and offline behavior](SAVES.md).
+- **Distribution** — tools/build.js verifies the static allowlist and JS syntax. Only the emitted files are released on the site. No third-party runtime packages, web fonts, telemetry or paid APIs. GitHub infrastructure receives normal HTTPS requests. No save is sent to the host by the game.
+
+## Coverage against the project brief
+
+| Sections | State | Delivered and outstanding |
+| --- | --- | --- |
+| 1–4 Mission and audience | Partial | Independent browser game, optional guidance, no account, timers or monetization. Long-session enjoyment and onboarding need human review. |
+| 5–7 Freedom and difficulty | Implemented at regional scale | Five editable presets, custom capital and rules, Creative subsidies, default unrestricted and optional historical rosters, three optional challenges, open-ended play. No artificial content unlocks. Historical dates are broad class approximations. |
+| 8 Engineering | Partial | Drag or select endpoints, freight suggestion, exact quotes, upgrades, line holds, demolition and paused single-step undo/redo. Grade, energy, weight, braking, speed limits, bridges, tunnels, electrification and blocks affect decisions. No freeform earthworks, explicit switches, sidings, depot buildings, manual block placement or detailed vertical curves. Artwork is illustrative. |
+| 9 Operations | Partial | Shortest paths with a specified via town, consists, dwell, refit, maintenance, priorities, block reservations, platform limits, service results and comparisons. Missing through cargo transfers, detailed timetables, wagon classes and frequency optimization. |
+| 10–11 Markets and industry | Partial | Nine products in three input chains, stocks, spot prices, growth, passenger pairs, industrial profit, ownership, sale and expansion. No greenfield industry siting, international trade, energy sector, independent warehousing or demographic decline. |
+| 12 Finance | Partial | Cash reconciliation, recurring statements, credit, interest, repriced equity, dividends, public issuance, investments and receivership recovery. Historical spending is not fair value. No bond ladder, voting control, mergers, restructuring or liquidation. |
+| 13–14 Rivals and delegation | Partial | Up to four independently financed planners, demand competition, industry purchases, dispatch, maintenance and optional budgeted expansion and replacement. Managers use limited horizons and link caps. No access agreements, shared ownership, takeovers or sophisticated rescue strategy. |
+| 15–16 Geography and art | Partial | Three regional themes, seeded terrain and settlement variation, towns, industrial landmarks, trains, scenery, overlays, camera tracking and reduced resolution. One underlying 15-town layout. No continent-scale geography, detailed weather or lighting cycles. |
+| 17 UX | Partial | Keyboard shortcuts, town search, financial breakdowns, guide, resumption notice, optional generated interface sound and camera controls. Needs assistive technology and color-vision review, larger type options, deeper filtering and configurable notifications. |
+| 18 Saves | Implemented with caveats | Autosave, three manual slots, import/export, validation, v1 migration and rollback. A hard kill can lose activity since the last committed snapshot. No cross-tab coordination or cloud sync. |
+| 19–25 Technical and legal | Reviewed | [Audit](AUDIT.md). No proprietary inputs, optional legacy importer, extra plugins, paid tools or custom skills. Prettier is the sole npm development dependency. Built-in Cloud skills, shell, Git, Node, Python and Playwright support development. No spending authorized or incurred by this work. |
+| 26–29 Process and testing | Ongoing | Checkpoints, public CI, benchmark and regression tests below. No Rust or WebAssembly layer requiring native integration tests. Independent agent review found a train sale crash, stale company prices and a hard-to-find construction button. The fix protects the live report, pauses planning, and moves actions up. |
+| 30 Performance | Partially measured | Seeded headless simulation up to 2,000 active player trains and a 100-year test. Rendering measured separately. No direct evidence for the reference laptop, total browser memory ceiling, simultaneous 2,000 moving trains or human time-to-first-service. |
+| 31–35 Release and review | Ongoing | Static GitHub Pages release, public smoke workflow, source, guide, license, known gaps and maintenance process. Further releases need cross-browser, human usability and long-run balance review. |
+
+## Verification
+
+- Node 24.22.3, 13 simulation tests passing. Includes invalid transactions, deterministic continuation, congestion, repair, priority stops, manager limits, accounting and a century of operation. Additional migration check created a day-777 world with four rivals using the actual first release, verified trains and company accounts after conversion and ran two more years.
+- Three Chromium storage tests passed. Offline subdirectory test and game flow passed locally. Chrome production checks run in the public repository because the development environment's egress policy excludes the Pages hostname. An early timing failure compared cash before asynchronous restore completed. Tests now wait for restoration, then compare exact day and cash.
+- Headless Chromium 156, Debian 13 cloud instance described in AUDIT.md, DPR 1, 1440×900 default detail, Alpine seed 42, 15 towns, one track, one train, two rivals before their first expansions. First release reached the survey click in 2.12 seconds. Over six seconds at 1× (30 game days), animation callbacks averaged 59.7 FPS with 16.8 ms p95 frame interval. This measures callback cadence, not GPU presentation. JS heap sampling is not total memory. See test/render.py and the separate [simulation benchmark](SIM.md).
+- npm audit reported zero known vulnerabilities for the lockfile. Reviewed game requests, manifest, origin and license. tools/audit.py checks tracked and nonignored project files, the index, build and reachable Git blobs, commits and tags for high-risk patterns. This is a heuristic, not a guarantee. The Content Security Policy limits resources and connections to the same origin. Check for unexpected files, personal data, ownership and credentials manually before pushing.
+
+## Release process
+
+The official public repository uses a standard hosted Linux runner. [GitHub Pages availability](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages), [usage limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) and [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) apply. Pages is for this noncommercial static game. The 1 GB site limit and soft limits of 100 GB/month and ten builds per hour far exceed the current build and release cadence. No paid fallback or billing integration. Recheck terms before changing delivery.
+
+1. Start on current main, use a feature branch, run the README checks and inspect actual browser output. Review scripts and assets, check the manifest and run the audit before pushing. Preserve any previous work.
+2. Commit and integrate tested changes to main without forcing. Check the Verify Ironvale job. Fetch origin before preparing a clean release. Run `python3 tools/pages.py` at the checkout root. This rebuilds, lists files and prepares a separate local pages-candidate commit on the remote gh-pages history. No source branch checkout change is required.
+3. Review that tree and push with `git push origin pages-candidate:gh-pages`. Pages serves the branch root with HTTPS and no Jekyll transformations. A rejection requires checking intervening changes. Never force a release. To roll back, rebuild previously reviewed source as a new forward commit and preserve save compatibility.
+4. Check the Pages deployment result, then run Play deployed Ironvale from Actions if it did not start automatically. Alternatively run `python3 test/game.py https://pranavgautam740-ctrl.github.io/RailRoadBrowser/` from an authorized machine with Playwright and Chrome. Confirm there are no runtime errors, then close old tabs to activate a new worker.
+
+## Next engineering work
+
+Prioritize terrain-aware alignment and transfers with conservation tests, then corporate control and refinancing with balance-sheet invariants. Validate a larger network's dispatch fairness and AI insolvency recovery before raising the map size. Profile rendering on real hardware, test Firefox, Edge and Safari, and have first-time players try to connect a railway in five minutes and earn revenue within ten. Revisit controls and pacing based on that evidence.
+
+The second release was built from source [470f0d0](https://github.com/pranavgautam740-ctrl/RailRoadBrowser/commit/470f0d0). [Pages deployment](https://github.com/pranavgautam740-ctrl/RailRoadBrowser/actions/runs/51754697219), [build verification](https://github.com/pranavgautam740-ctrl/RailRoadBrowser/actions/runs/51754808469) and [live Chrome playtest](https://github.com/pranavgautam740-ctrl/RailRoadBrowser/actions/runs/51754808432) succeeded. The latest test covers the dispatcher comparison, 90-day statement, real earnings, competitor activity, manual restoration, executive settings and offline restart.
