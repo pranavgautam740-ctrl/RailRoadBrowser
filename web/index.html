@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#122d35" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; connect-src 'self'"
+    />
+    <title>Ironvale • Railway Company</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./mark.svg" alt="" />
+        <div>Ironvale<small>Railway Company</small></div>
+      </div>
+      <div id="stats"></div>
+      <div class="clock">
+        <span id="date"></span>
+        <div id="pace"></div>
+      </div>
+      <div id="menu"></div>
+    </header>
+    <main>
+      <canvas
+        aria-label="Railway map. Select a town or drag between towns to survey a line. The Towns panel provides a keyboard alternative."
+      ></canvas>
+      <div id="objective"></div>
+      <div id="tools"></div>
+      <div id="region"></div>
+      <nav aria-label="Management"></nav>
+      <aside hidden aria-label="Management panel"></aside>
+      <div id="toast" role="status"></div>
+    </main>
+    <dialog></dialog>
+    <input type="file" id="file" accept=".json,application/json" hidden />
+  </body>
+</html>

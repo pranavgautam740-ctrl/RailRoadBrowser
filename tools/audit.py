@@ -16,6 +16,9 @@ for name in git('ls-files','--cached','--others','--exclude-standard','-z').deco
 for row in git('ls-files','-s').decode().splitlines():
     meta, name = row.split('\t',1)
     check(name,git('cat-file','blob',meta.split()[1]))
+if pathlib.Path("dist").is_dir():
+    for file in pathlib.Path("dist").iterdir():
+        check(str(file), file.read_bytes())
 objects = git('rev-list','--objects','--all').decode().splitlines()
 for row in objects:
     sha, _, name = row.partition(' ')
