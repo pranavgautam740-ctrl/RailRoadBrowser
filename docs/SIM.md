@@ -53,3 +53,9 @@ Moving counts are end-of-day snapshots of running trains between stations. Train
 | Steam | 2,000 | 2,005 | 110 | 1,630 | 1.767 | 540 |
 
 The earlier single-block-per-direction implementation averaged 202 moving trains in the mixed 2,000 case. Multiple sections raised this to 880 without skipping train physics. Faster locomotives catch slower trains, then repeatedly stop for signals. Uniform speed reduces these queues. This benchmark exercised 2,000 active player trains but did not sustain 2,000 simultaneously moving trains. It excludes browser rendering and does not establish frame rate.
+
+## Dispatch and accounting update
+
+A player may specify an intermediate stop. The planner joins two shortest paths, rejecting backtracking or missing links. The dispatcher tests all compatible, affordable engine and car combinations on both directions of each leg. It ranks by estimated net per day divided by purchase price. This projection holds current orders fixed, ignores congestion and includes the line cost for each leg traversed. It is a comparison, not a guarantee. At stations, cars can be added at list price or sold for half, and paid maintenance can be ordered manually.
+
+Executive decisions use both the cash reserve and a per-decision spending limit. Managers can favor production links or non-production passenger corridors. If authorized, a manager can substitute a Ranger for a profitable, worn Pioneer at a station, subject to the same spending policy and historical availability. Executive decisions occur once per 90 days. The reserve limits purchases and cannot prevent later operating losses. The Finance panel uses nine cumulative snapshots to calculate up to eight completed 90-day statements plus the current partial period.

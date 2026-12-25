@@ -1,4 +1,4 @@
-import { check, integer, newGame, corridor } from "./world.js";
+import { check, integer, newGame, corridor, snapshot } from "./world.js";
 import {
   consist,
   statuses,
@@ -41,9 +41,25 @@ export function signalLimits(line, trains, limits) {
   return limit;
 }
 
+// Only storage/import may upgrade an earlier state. Verify its full old
+// shape before supplying fields which did not exist at the time.
+export function migrate(s) {
+  if (s?.version !== 1) return validate(s);
+  const keys = Object.keys(newGame()).filter(
+    (k) => !["mandate", "reports"].includes(k),
+  );
+  fields(s, keys.join(" "));
+  const upgraded = {
+    ...s,
+    version: 2,
+    reports: [snapshot(s)],
+    mandate: newGame().mandate,
+  };
+  return validate(upgraded);
+}
 export function validate(s) {
   check(
-    s?.version === 1 && integer(s.day, 0, 1e8) && integer(s.rng, 0, 4294967295),
+    s?.version === 2 && integer(s.day, 0, 1e8) && integer(s.rng, 0, 4294967295),
   );
   array(s.companies, 1, 5);
   const n = s.companies.length;
@@ -58,6 +74,37 @@ export function validate(s) {
     ...Object.fromEntries(Object.entries(s.rules)),
   });
   fields(s, base);
+  fields(s.mandate, base.mandate);
+  check(
+    integer(s.mandate.limit, 0, 1e10) &&
+      ["Any", "Freight", "Passengers"].includes(s.mandate.focus) &&
+      typeof s.mandate.replace === "boolean",
+  );
+  array(s.reports, 1, 9);
+  let previous;
+  for (const record of s.reports) {
+    fields(record, "day cash revenue expenses");
+    money(record.cash, record.revenue, record.expenses);
+    check(
+      integer(record.day, 0, s.day) &&
+        record.revenue >= 0 &&
+        record.expenses >= 0,
+    );
+    if (previous)
+      check(
+        previous.day < record.day &&
+          record.day - previous.day <= 90 &&
+          record.revenue >= previous.revenue &&
+          record.expenses >= previous.expenses,
+      );
+    previous = record;
+  }
+  check(
+    s.day - previous.day < 90 &&
+      previous.revenue <= s.companies[0].revenue &&
+      previous.expenses <= s.companies[0].expenses,
+  );
+
   fields(s.rules, base.rules);
   for (const key of [
     "seed",

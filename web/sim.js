@@ -1,4 +1,11 @@
-import { newGame, check, integer, settings, random } from "./world.js";
+import {
+  newGame,
+  check,
+  integer,
+  settings,
+  random,
+  snapshot,
+} from "./world.js";
 import {
   engines,
   path,
@@ -183,6 +190,8 @@ function act(s, action, i) {
       });
       break;
     }
+    case "service":
+    case "refit":
     case "replace":
     case "dispatch":
     case "sellTrain": {
@@ -200,6 +209,26 @@ function act(s, action, i) {
         break;
       }
       check(!t.progress, "Wait until the train is at a station");
+      if (type === "refit") {
+        const { capacity } = consist(t.engine, cars, t.mode, t.delay);
+        spend(s, i, (cars - t.cars) * (cars > t.cars ? 5000 : 2500));
+        t.cars = cars;
+        t.capacity = capacity;
+        break;
+      }
+      if (type === "service") {
+        check(t.wear > 0, "No service needed");
+        const fee = Math.round(650 * s.rules.maintenance);
+        check(
+          c.cash >= fee || creative(s, i),
+          "Insufficient funds for maintenance",
+        );
+        expense(c, t, fee);
+        t.wear = 0;
+        t.ready = Math.max(t.ready, s.day + 3);
+        t.status = "Service";
+        break;
+      }
       const credit = Math.floor(engines[t.engine].cost / 2);
       if (type === "replace") {
         consist(engine, t.cars, t.mode, t.delay);
@@ -292,6 +321,16 @@ function act(s, action, i) {
         reset ? { executive, budget, autoService } : previous,
         action,
       );
+      if (action.mandate) {
+        const { limit, focus, replace } = action.mandate;
+        check(
+          integer(limit, 0, 1e10) &&
+            ["Any", "Freight", "Passengers"].includes(focus) &&
+            typeof replace === "boolean",
+          "Check your executive mandate",
+        );
+        s.mandate = { limit, focus, replace };
+      }
       s.historical = action.historical ?? s.historical;
       s.difficulty = action.difficulty ?? s.difficulty;
       s.rules = rules;
@@ -462,6 +501,7 @@ function operate(s) {
       random(s) < (t.wear - 80) / 25000
     ) {
       t.status = "Repair";
+      t.speed = 0;
       t.ready = s.day + 5;
       t.wear = 0;
       expense(c, t, Math.round(2300 * s.rules.maintenance));
@@ -499,6 +539,23 @@ function plan(s, i) {
   const reserve = i
     ? Math.round((25000 + 8000 * i) / aggression)
     : s.rules.budget;
+  if (!i && s.mandate.replace && available(s, 1)) {
+    const credit = Math.floor(engines[0].cost / 2);
+    const cost = engines[1].cost - credit;
+    const candidate = s.trains.find(
+      (t) =>
+        !t.owner &&
+        !t.engine &&
+        !t.progress &&
+        t.revenue > t.expenses &&
+        t.wear >= 80,
+    );
+    if (candidate && cost <= Math.min(c.cash - reserve, s.mandate.limit)) {
+      act(s, { type: "replace", id: candidate.id, engine: 1 }, 0);
+      log(s, "Ironvale Rail replaced a worn Pioneer with a Ranger");
+      return;
+    }
+  }
   if (c.cash - reserve < 60000 || s.trains.length >= 5000) return;
   let best,
     score = 0;
@@ -508,13 +565,27 @@ function plan(s, i) {
       for (const [b, dest] of s.towns.entries()) {
         if (a === b || (town.product !== dest.input && (a > b || i % 2 === 1)))
           continue;
+        if (
+          !i &&
+          s.mandate.focus !== "Any" &&
+          (town.product === dest.input) !== (s.mandate.focus === "Freight")
+        )
+          continue;
         const competitors = s.lines.filter((l) => connects(l, a, b));
         if (competitors.some((l) => l.owner === i)) continue;
         const cost = quote(s, a, b, {}, i).cost;
         const engine =
-          available(s, 1) && c.cash - reserve >= cost + 112000 ? 1 : 0;
+          available(s, 1) &&
+          Math.min(c.cash - reserve, i ? Infinity : s.mandate.limit) >=
+            cost + 112000
+            ? 1
+            : 0;
         const outward = forecast(s, a, b, { engine }, i);
-        if (cost + outward.cost > c.cash - reserve) continue;
+        if (
+          cost + outward.cost >
+          Math.min(c.cash - reserve, i ? Infinity : s.mandate.limit)
+        )
+          continue;
         const back = forecast(s, b, a, { engine }, i);
         const annual =
           ((outward.profit + back.profit) * 365) / (outward.days + back.days);
@@ -592,5 +663,9 @@ export function step(s) {
       : 90;
     if (s.day >= i * 45 + 1 && (s.day - i * 45 - 1) % interval === 0)
       plan(s, i);
+  }
+  if (s.day % 90 === 0) {
+    s.reports.push(snapshot(s));
+    if (s.reports.length > 9) s.reports.shift();
   }
 }

@@ -1,4 +1,4 @@
-import { validate } from "./sim.js";
+import { validate, migrate } from "./validate.js";
 
 const limit = 8 * 1024 * 1024;
 const format = "ironvale/1";
@@ -57,8 +57,7 @@ function decode(text) {
   ) {
     throw Error("Damaged backup. Try another copy.");
   }
-  validate(state);
-  return { time, state };
+  return { time, state: migrate(state) };
 }
 
 // Each slot holds two independent snapshots. Keep the latest readable one

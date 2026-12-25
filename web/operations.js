@@ -267,3 +267,54 @@ export function forecast(
     capacity,
   };
 }
+
+// A forced stop splits shortest-path planning into two distinct journeys.
+export function itinerary(s, a, b, via = -1) {
+  if (via < 0) return path(s, a, b);
+  const first = path(s, a, via),
+    second = path(s, via, b);
+  if (!first.length || !second.length) return [];
+  const stops = [...first, ...second.slice(1)];
+  check(
+    new Set(stops).size === stops.length,
+    "This stop requires backtracking. Choose another town.",
+  );
+  return stops;
+}
+
+// Compare current orders under the same demand and infrastructure assumptions.
+export function recommend(s, route, { mode, delay }) {
+  const links = route
+    .slice(1)
+    .map((stop, i) => lineBetween(s, route[i], stop, 0));
+  if (!links.length) return null;
+  let best;
+  for (const [engine, e] of engines.entries()) {
+    if (s.historical && s.year + Math.floor(s.day / 365) < e.year) continue;
+    if (e.electric && links.some((l) => !l.electric)) continue;
+    for (let cars = 1; cars <= 8; cars++) {
+      const cfg = { engine, cars, mode, delay };
+      const trips = links.flatMap((l) => [
+        forecast(s, l.a, l.b, cfg),
+        forecast(s, l.b, l.a, cfg),
+      ]);
+      const cost = trips[0].cost;
+      if (s.difficulty !== "Creative" && cost > s.companies[0].cash) continue;
+      const days = trips.reduce((n, t) => n + t.days, 0);
+      const profit = trips.reduce((n, t) => n + t.profit, 0);
+      const load = trips.reduce((n, t) => n + t.load, 0);
+      const score = profit / days / cost;
+      if (!best || score > best.score)
+        best = {
+          engine,
+          cars,
+          cost,
+          profit,
+          days,
+          score,
+          utilization: Math.round((100 * load) / (trips.length * cars * 12)),
+        };
+    }
+  }
+  return best;
+}
