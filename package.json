@@ -1,0 +1,14 @@
+{
+  "name": "ironvale",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node tools/build.js",
+    "format": "prettier --write web tools/*.js test/*.js",
+    "lint": "prettier --check web tools/*.js test/*.js"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}

@@ -1,0 +1,13 @@
+# Discovery and provenance
+
+RailRoadBrowser main e43cbd1 contained only a README. The project moved at the owner’s request, retaining its original MIT license and notice. No engine or existing assets. The attached development brief is project input and is not a public asset.
+
+Read-only reference [pedryvo/rrt2-decomp](https://github.com/pedryvo/rrt2-decomp/tree/ac6bdc3eb9d4ab41352d0e7a2af07cdb1bdf090b), shallow clone with push disabled. Inspected tree, README, license, Rust manifests, simulation interface, PLAN risk/architecture notes and fidelity scoreboard methodology. GPL v3 text, workspace GPL-3.0-or-later. Eight font families include separate OFL notices. These do not license the original commercial game. This is an integration assessment, not a rights certification of every upstream file.
+
+The stable Rust 2024 workspace uses clang/mold on Linux. rt2-formats reads proprietary formats. rt2-sim implements a deterministic command/world loop, economic and train rules tied to executable data tables and legacy saves. rt2-render, ui, viewer and game target native wgpu 30, winit 0.30 and filesystem workflows. Audio uses Kira/cpal. The net crate targets multiplayer. The tools and Unicorn x86 oracle support differential testing. Unit tests are widespread, while the Wine fidelity comparisons require external game data and checkpoints. The plan identifies compression, fidelity and legal risks. No upstream builds or original binaries were run. Fidelity to old executables is a different goal from a self-contained browser economy.
+
+**Decision** — keep all upstream code, translations, artwork, fonts, tables, sounds, maps and binaries outside the product. No ports or GPL components incorporated. No PK2/MP2 import, for lack of a safely tested independent parser and rights review. Ironvale uses newly written browser modules and original procedural visuals, system fonts and no music. Project MIT license covers the original work. No paid services or third-party runtime dependencies.
+
+## Host and approach
+
+Debian 13 x86-64 cloud, EPYC 7763, 4 CPU quota, 32 GiB memory limit, about 60 GiB free, no /dev/dri. Node 24.22.3, Python 3.12, Playwright, Chromium 156 already installed. A 1440×900 blank headless Chromium page supported WebGL2, lacked navigator.gpu on that page, drew 50,000 small Canvas rectangles plus readback in 74.7 ms and ran 1M simplified speed iterations in 9.1 ms. Synthetic discovery only. Favor cached Canvas scenery, dynamic sprites and DOM controls to avoid requiring GPU support. No engine installation. Built-in shell, Git, browser testing and file tools suffice. No plugins installed.
