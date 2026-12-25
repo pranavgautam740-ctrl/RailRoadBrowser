@@ -56,7 +56,9 @@ def play(address):
         click("retire")
         expect(panel.locator("h1")).to_have_text("Fleet")
         expect(panel.locator('[data-do^="train "]')).to_have_count(0)
-        click("order", "purchase", "fleet", "train 3")
+        click("order")
+        expect(panel).to_contain_text("Dispatcher’s pick")
+        click("purchase", "fleet", "train 3")
         balance = cash()
         click("speed 4")
         expect(panel.locator("#live")).to_contain_text(
@@ -65,6 +67,8 @@ def play(address):
         click("toggle")
         assert cash() > balance
         click("finance")
+        panel.locator("summary").click()
+        expect(panel).to_contain_text("Cash change")
         before = cash()
         click("loan 50000")
         assert cash() == before + 50000
@@ -80,6 +84,7 @@ def play(address):
         click("start")
         expect(page.locator("#region")).to_contain_text("Deccan")
         page.reload()
+        expect(page.locator("#region")).to_contain_text("Deccan")
         click("saves", "load 1")
         expect(page.locator("#toast")).to_contain_text("Restored")
         expect(page.locator("#region")).to_contain_text("Alpine")
@@ -101,6 +106,13 @@ def play(address):
         click("saves", "load 1")
         expect(page.locator("#toast")).to_contain_text("Restored")
         assert saved == (cash(), page.locator("#date").inner_text())
+        click("menu","settings")
+        page.check("#executive")
+        page.fill("#limit","50000")
+        page.select_option("#focus","Freight")
+        click("apply","menu","settings")
+        expect(page.locator("#limit")).to_have_value("50000")
+        expect(page.locator("#focus")).to_have_value("Freight")
         assert not errors, errors
         browser.close()
         print("Passed construction, upgrade, retirement, earnings, loan, industry, new world and reload")
