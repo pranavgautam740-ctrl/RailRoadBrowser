@@ -5,9 +5,8 @@ import {
   industryCost,
   sharePrice,
   price,
-  path,
 } from "./sim.js";
-import { upkeep, lineBetween } from "./operations.js";
+import { upkeep, lineBetween, recommend } from "./operations.js";
 import {
   esc,
   icon,
@@ -104,7 +103,7 @@ export function survey(s, a, b, opts) {
   );
 }
 export function orderInfo(s, a, b, opts) {
-  const route = path(s, a, b);
+  const route = opts.route;
   if (!route.length)
     return (
       note("No railway between these towns yet.") +
@@ -112,6 +111,7 @@ export function orderInfo(s, a, b, opts) {
     );
   const f = forecast(s, a, route[1], opts),
     e = engines[opts.engine];
+  const best = recommend(s, route, opts);
   const reason =
     s.historical && s.year + Math.floor(s.day / 365) < e.year
       ? "Available in " + e.year
@@ -143,6 +143,25 @@ export function orderInfo(s, a, b, opts) {
         row("Running costs", money(f.expenses)) +
         row("Estimated net", profit(f.profit)),
     ) +
+    (best
+      ? card(
+          '<div class="kicker">Dispatcher’s pick</div><b>' +
+            engines[best.engine].name +
+            " · " +
+            best.cars +
+            " cars</b>" +
+            row("Estimated round trip", profit(best.profit)) +
+            row("Duration", best.days + " days") +
+            row("Average load", best.utilization + "%") +
+            "<p>Best affordable daily return per dollar at current demand. Includes track upkeep for each leg. Does not model competing trains, future orders or queues.</p>" +
+            (best.cars === opts.cars && best.engine === opts.engine
+              ? "Already selected"
+              : secondary(
+                  "recommend " + best.engine + " " + best.cars,
+                  "Use this configuration",
+                )),
+        )
+      : "") +
     "<p>At current demand, without queues. Auto takes matching freight first, then passengers on empty legs.</p>"
   );
 }
@@ -296,6 +315,12 @@ export function panel(s, p, id) {
           service(t.mode, t.delay) +
           primary("dispatch", "Update dispatch") +
           "<details><summary>Replace or retire</summary><p>Stop at a station first. Trade-in credit is half the engine price.</p>" +
+          number("cars", "Cars · $5,000 each, $2,500 resale", t.cars, 1, 8) +
+          secondary("refit", "Update consist") +
+          secondary(
+            "service",
+            "Service · " + money(Math.round(650 * s.rules.maintenance)),
+          ) +
           enginesList(s, t.engine) +
           secondary("replace", "Replace engine") +
           btn("retire", "Sell train", "danger") +
@@ -388,6 +413,24 @@ export function panel(s, p, id) {
         check("executive", "Executive mode", r.executive) +
           "<p>Delegate expansion and train purchases. Your manager aims to retain the reserve below.</p>" +
           number("budget", "Cash reserve ($)", r.budget, 0, 1e10) +
+          number(
+            "limit",
+            "Maximum spend per decision ($)",
+            s.mandate.limit,
+            0,
+            1e10,
+          ) +
+          select(
+            "focus",
+            "Expansion preference",
+            ["Any", "Freight", "Passengers"],
+            s.mandate.focus,
+          ) +
+          check(
+            "replaceWorn",
+            "Upgrade worn, profitable steam engines",
+            s.mandate.replace,
+          ) +
           check("autoService", "Automatic maintenance", r.autoService) +
           select("difficulty", "Economic difficulty", levels, s.difficulty) +
           check("historical", "Historical technology dates", s.historical) +
@@ -439,6 +482,15 @@ export function order(s, a, b) {
       b,
       towns(s).filter(([i]) => s.towns[i].stations[0]),
     ) +
+      select(
+        "via",
+        "Via",
+        [
+          [-1, "Automatic · shortest path"],
+          ...towns(s).filter(([i]) => s.towns[i].stations[0]),
+        ],
+        -1,
+      ) +
       enginesList(s, 0) +
       '<div class="row">' +
       number("cars", "Cars", 3, 1, 8) +
@@ -455,9 +507,37 @@ export function trainReport(s, t) {
       Math.round(t.speed) + " km/h",
     ) +
       row(esc(t.cargo || "Empty"), t.load + " / " + t.capacity) +
+      row("Days since service", t.wear) +
       row("Revenue", money(t.revenue)) +
       row("Expenses", money(t.expenses)) +
       row("Net", profit(t.revenue - t.expenses)),
+  );
+}
+function periods(s) {
+  const c = s.companies[0];
+  const records = [...s.reports];
+  if (s.day > records.at(-1).day) records.push({ ...c, day: s.day });
+  const results = records.slice(1).map((end, i) => {
+    const start = records[i];
+    return card(
+      "<b>" +
+        date({ day: end.day - 1, year: s.year }) +
+        " · " +
+        (end.day - start.day) +
+        " days</b>" +
+        row("Revenue", money(end.revenue - start.revenue)) +
+        row("Expenses", money(end.expenses - start.expenses)) +
+        row(
+          "Profit",
+          profit(end.revenue - start.revenue - end.expenses + start.expenses),
+        ) +
+        row("Cash change", profit(end.cash - start.cash)),
+    );
+  });
+  return (
+    "<details><summary>90-day statements</summary>" +
+    (results.reverse().join("") || "<p>Run a day to begin reporting.</p>") +
+    "</details>"
   );
 }
 export function accounts(s) {
@@ -473,6 +553,7 @@ export function accounts(s) {
         row("Net income", profit(c.revenue - c.expenses)) +
         row("Market index", Math.round(100 * s.cycle) + "%"),
     ) +
+    periods(s) +
     card(
       row("Starting cash", money(c.initial)) +
         row("Operating cash flow", profit(c.revenue - c.expenses)) +

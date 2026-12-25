@@ -113,7 +113,9 @@ export function newGame(options = {}) {
     "Invalid world options",
   );
   const s = {
-    version: 1,
+    version: 2,
+    reports: [],
+    mandate: { limit: 1e10, focus: "Any", replace: false },
     day: 0,
     year,
     seed,
@@ -169,7 +171,13 @@ export function newGame(options = {}) {
       i === j ? 0 : Math.round(10 + random(s) * 40),
     ),
   }));
+  s.reports.push(snapshot(s));
   return s;
+}
+
+export function snapshot(s) {
+  const { cash, revenue, expenses } = s.companies[0];
+  return { day: s.day, cash, revenue, expenses };
 }
 
 export function corridor(s, a, b) {

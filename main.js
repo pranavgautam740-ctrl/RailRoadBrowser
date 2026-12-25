@@ -1,5 +1,5 @@
 import { newGame, step, command, forecast, quote } from "./sim.js";
-import { lineBetween, path } from "./operations.js";
+import { lineBetween, path, itinerary } from "./operations.js";
 import { createMap } from "./map.js";
 import * as db from "./storage.js";
 import {
@@ -84,6 +84,7 @@ const map = createMap(
 );
 function message(text) {
   const output = modal.open ? $("#alert") : $("#toast");
+  $("#toast").textContent = "";
   output.textContent = text;
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => {
@@ -400,7 +401,11 @@ function open(name, i, j) {
 function options() {
   return screen === "build"
     ? fields("double", "electric")
-    : { engine: Number(value("engine")), ...fields("cars", "mode", "delay") };
+    : {
+        engine: Number(value("engine")),
+        route: itinerary(s, a, b, Number(value("via"))),
+        ...fields("cars", "mode", "delay"),
+      };
 }
 function estimate() {
   a = Number(value("origin"));
@@ -432,6 +437,7 @@ function mutate(action) {
   hud();
 }
 function reset(next) {
+  $("#toast").textContent = "";
   pace(0);
   s = next;
   undo = redo = follow = null;
@@ -481,6 +487,7 @@ function restore(which) {
     redo = null;
   }
   dirty = true;
+  autosave();
   close();
 }
 async function act(action, ...args) {
@@ -573,6 +580,11 @@ async function act(action, ...args) {
       message(wasBuilt ? "Line upgraded" : "Track laid · Ready for service");
       break;
     }
+    case "recommend":
+      $("#engine").value = arg;
+      $("#cars").value = other;
+      estimate();
+      break;
     case "purchase":
       mutate({ type: "train", a, b, ...options() });
       close();
@@ -605,6 +617,16 @@ async function act(action, ...args) {
       mutate({ type: "dispatch", id, ...fields("mode", "delay") });
       message("Dispatch updated");
       break;
+    case "service":
+      mutate({ type: "service", id });
+      open("train", id);
+      message("Maintenance booked");
+      break;
+    case "refit":
+      mutate({ type: "refit", id, ...fields("cars") });
+      open("train", id);
+      message("Cars updated");
+      break;
     case "replace":
       mutate({ type: "replace", id, engine: Number(value("engine")) });
       open("train", id);
@@ -626,6 +648,10 @@ async function act(action, ...args) {
     case "apply":
       mutate({
         type: "settings",
+        mandate: {
+          ...fields("limit", "focus"),
+          replace: $("#replaceWorn").checked,
+        },
         ...fields(
           "difficulty",
           "historical",
@@ -662,8 +688,8 @@ async function act(action, ...args) {
         !confirm("Replace this railway and its autosave?")
       )
         return;
-      reset(
-        newGame({
+      {
+        const next = newGame({
           ...fields(
             "difficulty",
             "year",
@@ -674,10 +700,19 @@ async function act(action, ...args) {
             "scenario",
           ),
           region: value("regionChoice"),
-        }),
-      );
-      dirty = true;
-      await autosave();
+        });
+        let saved = true;
+        try {
+          await db.save("auto", next);
+        } catch {
+          saved = false;
+        }
+        reset(next);
+        if (!saved) {
+          dirty = true;
+          message("Autosave unavailable. Download a backup before closing.");
+        }
+      }
       break;
     case "saves":
       dialog("Save & load", "Reading local saves…");
@@ -707,6 +742,7 @@ async function act(action, ...args) {
       if (!confirm("Replace this session with the selected save?")) return;
       reset(await db.load(arg));
       dirty = true;
+      autosave();
       message("Restored · " + date(s) + " · " + money(s.companies[0].cash));
       break;
     case "delete":
