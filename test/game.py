@@ -13,7 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 def play(address):
     with sync_playwright() as runner:
-        browser = runner.chromium.launch(executable_path=shutil.which("chromium"))
+        browser = runner.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
         page = browser.new_page(viewport={"width": 1366, "height": 768})
         page.set_default_timeout(10000)
         errors = []
@@ -78,6 +78,18 @@ def play(address):
         expect(panel).to_contain_text("Ironvale Rail")
         click("fleet", "train 3")
         expect(panel.locator("#live")).to_contain_text(re.compile(r"Revenue\s*\$[1-9]"))
+        click("speed 4")
+        expect(page.locator("#date")).to_contain_text(re.compile("Mar|Apr"),timeout=15000)
+        click("firms")
+        expect(panel.locator(".card").nth(1)).to_contain_text(
+            re.compile(r"Trains [1-9]"), timeout=5000
+        )
+        assert page.evaluate("Boolean(navigator.serviceWorker.controller)")
+        page.context.set_offline(True)
+        assert page.reload().from_service_worker
+        expect(page.locator("nav")).to_contain_text("Trains")
+        click("saves", "load 1")
+        assert saved == (cash(), page.locator("#date").inner_text())
         assert not errors, errors
         browser.close()
         print("Passed construction, upgrade, retirement, earnings, loan, industry, new world and reload")

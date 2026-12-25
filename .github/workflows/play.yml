@@ -1,0 +1,29 @@
+name: Play deployed Ironvale
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/play.yml', 'test/game.py']
+  workflow_run:
+    workflows: ['pages build and deployment']
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  play:
+    if: >-
+      github.repository == 'pranavgautam740-ctrl/RailRoadBrowser' &&
+      github.event.repository.private == false &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare browser tests
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: playwright==1.62.0 pyee==13.0.1 greenlet==3.5.5 typing-extensions==4.16.0
+      - name: Check the public game, simulated revenue, save restoration and offline reload
+        run: .venv/bin/python test/game.py https://pranavgautam740-ctrl.github.io/RailRoadBrowser/
