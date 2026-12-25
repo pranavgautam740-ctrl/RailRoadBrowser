@@ -81,6 +81,7 @@ def play(address):
         expect(page.locator("#region")).to_contain_text("Deccan")
         page.reload()
         click("saves", "load 1")
+        expect(page.locator("#toast")).to_contain_text("Restored")
         expect(page.locator("#region")).to_contain_text("Alpine")
         assert saved == (cash(), page.locator("#date").inner_text())
         click("towns", "town 0")
@@ -98,6 +99,7 @@ def play(address):
         assert page.reload().from_service_worker
         expect(page.locator("nav")).to_contain_text("Trains")
         click("saves", "load 1")
+        expect(page.locator("#toast")).to_contain_text("Restored")
         assert saved == (cash(), page.locator("#date").inner_text())
         assert not errors, errors
         browser.close()
