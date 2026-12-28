@@ -29,6 +29,22 @@ Reviewed the published Task 01 checkpoint at `1844014`. The [player-first design
 
 Inspected regional, survey and train-follow views in isolated Chrome at 1440 × 900 using a fresh default Alpine game. The browser and deterministic simulation agreed on the first delivery of 36 grain on day 20, with $9,637 gross and $8,195 operating income after train costs and track upkeep. The model also showed both rivals serving their own lines by day 95. The Node 24 build, CRLF-compatible lint, 13 simulation tests, 3 storage tests, offline test, browser playthrough and local audit passed. Screenshots stayed local. The visual comparison is a design judgment based on the current build. Comparative rendering costs, first-time usability and long-session enjoyment remain untested.
 
+### 03 · Alder Valley and its first two surveys
+
+A fresh browser game opens on one authored district. Bracken Farm supplies Alder Mill across a ridge from its foothills. Ferry Market offers a two-way passenger service and flour demand, with room to extend to Slate End and Rowan Halt. The survey, quote, train movement, signals, rival budgets and map share the sampled track centerline. Regional geometry is fixed. See [simulation details](SIM.md) and [save compatibility](SAVES.md).
+
+| Bracken Farm to Alder Mill | Ridge pass | River bypass |
+| --- | ---: | ---: |
+| Track distance | 41,619.400 m | 96,561.540 m |
+| Local grade range | −5.800% to +5.800% | −0.333% to +0.333% |
+| Minimum plan-view radius | Straight | 1,416.543 m |
+| Construction including stations | $56,572 | $118,918 |
+| Three-car Pioneer forecast | 11 days | 18 days |
+
+Both stations are at 160 m. The pass reaches 500 m and crosses the road at kilometre 6.800 with zero vertical separation. The bypass starts and ends west of the river. Its two water spans are 2,872.622 m and 3,213.753 m, each with 5.0 m minimum clearance. The quarry railway crossing is at kilometre 46.488 with 8.0 m centerline separation. The bypass quote includes $30,981 of structures. The pass plus a three-car Pioneer fits a $150,000 budget. For a full seven-car grain load, every engine in the current roster fails the pass's restart check, while a Pioneer can take 84 units over the bypass.
+
+The Engineering layer marks steep segments, crossing clearances and 3 km references. Local Chrome at 1440 × 900 showed both surveys and a seven-car bypass service earning $9,727 on its first delivery. The screenshots stayed local. The Node 24 build, line-ending-aware lint, 19 simulation tests, three storage tests, offline test and browser playthrough passed. The one-train headless benchmark measured 60.0 frame callbacks per second with a 16.9 ms p95 interval. Regression coverage includes the measured ridge, both same-bank crossings, curve speed limit, road and railway clearance, both directions of a surveyed signal stop, rival construction and exact save replay. The storage fixture verified the original autosave was untouched and an explicitly imported original backup kept its track model. The region uses fixed surveys, schematic scenery and a static quarry railway. Road traffic, arbitrary surveying and interactive rail junctions remain future work.
+
 ## Design and architecture
 
 The aim is to fit a first operating railway into a short session and let the player grow into a network, factory owner or investor. Use readable paper-and-ink panels, gold selection highlights and detailed, oblique miniature scenery. Make costs explicit before a purchase. Keep initial orders easy and make advanced management optional. Nothing is earned by leaving the tab closed.

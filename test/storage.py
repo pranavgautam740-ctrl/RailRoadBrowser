@@ -38,7 +38,30 @@ class StorageTest(unittest.TestCase):
 
     def test_roundtrip_and_resume(self):
         original = self.page.evaluate("""async () => {
-            const s = sim.newGame({ capital: 900000 });
+            const legacy = await new Promise((resolve, reject) => {
+                const open = indexedDB.open('ironvale', 1);
+                open.onupgradeneeded = () => open.result.createObjectStore('slots', {keyPath: 'slot'});
+                open.onsuccess = () => resolve(open.result);
+                open.onerror = () => reject(open.error);
+            });
+            const old = sim.newGame();
+            sim.command(old, {type: 'build', a: 0, b: 1});
+            const time = 0;
+            let hash = 2166136261;
+            const payload = JSON.stringify([time, old]);
+            for (let i=0; i<payload.length; i++)
+                hash = Math.imul(hash ^ payload.charCodeAt(i), 16777619);
+            const current = JSON.stringify({format: 'ironvale/1', time, hash: hash >>> 0, state: old});
+            await new Promise((resolve, reject) => {
+                const tx = legacy.transaction('slots', 'readwrite');
+                tx.objectStore('slots').put({slot: 'auto', current});
+                tx.oncomplete = resolve;
+                tx.onabort = () => reject(tx.error);
+            });
+            const file = new File([current], 'legacy.json');
+            if (JSON.stringify(await store.readFile(file)) !== JSON.stringify(old))
+                throw Error('Legacy backup changed during import');
+            const s = sim.newGame({ region: 'Alder Valley', capital: 900000 });
             sim.command(s, {type: 'build', a: 0, b: 1});
             sim.command(s, {type: 'train', a: 0, b: 1});
             sim.command(s, {type: 'industry', op: 'buy', town: 0});
@@ -48,6 +71,13 @@ class StorageTest(unittest.TestCase):
             sim.step(s);
             await pending;
             await store.save('auto', s);
+            const untouched = await new Promise((resolve, reject) => {
+                const request = legacy.transaction('slots').objectStore('slots').get('auto');
+                request.onsuccess = () => resolve(request.result.current);
+                request.onerror = () => reject(request.error);
+            });
+            legacy.close();
+            if (untouched !== current) throw Error('Original autosave was modified');
             return result;
         }""")
         self.page.close()
@@ -84,7 +114,7 @@ class StorageTest(unittest.TestCase):
 
             function damage(both) {
               return new Promise((resolve,reject) => {
-                const db = indexedDB.open('ironvale');
+                const db = indexedDB.open('ironvale-redesign');
                 db.onsuccess = () => {
                   const tx = db.result.transaction('slots', 'readwrite');
                   tx.oncomplete = resolve;

@@ -21,6 +21,8 @@ import {
   running,
   move,
   upkeep,
+  alignmentChoices,
+  tractionFits,
 } from "./operations.js";
 export { newGame, engines, path, quote, forecast, industryCost, price };
 import { signalLimits } from "./validate.js";
@@ -73,7 +75,7 @@ function available(s, engine) {
     !s.historical || s.year + Math.floor(s.day / 365) >= engines[engine].year
   );
 }
-function eligible(s, i, route, engine) {
+function eligible(s, i, route, engine, cars, mode) {
   check(available(s, engine), "Engine is not yet available");
   check(
     Array.isArray(route) &&
@@ -88,6 +90,10 @@ function eligible(s, i, route, engine) {
     check(
       l.electric || !engines[engine].electric,
       "Electrify the entire route first",
+    );
+    check(
+      [l.a, l.b].every((from) => tractionFits(s, l, from, engine, cars, mode)),
+      "Fully loaded consist is too heavy for this alignment",
     );
   }
 }
@@ -163,7 +169,7 @@ function act(s, action, i) {
     case "train": {
       const route = action.route ?? path(s, a, b, i);
       const { cost, capacity } = consist(engine, cars, mode, delay);
-      eligible(s, i, route, engine);
+      eligible(s, i, route, engine, cars, mode);
       check(s.trains.length < 5000, "Fleet limit reached");
       spend(s, i, cost);
       s.trains.push({
@@ -204,6 +210,8 @@ function act(s, action, i) {
           action.mode ?? t.mode,
           action.delay ?? t.delay,
         );
+        if (s.version === 3)
+          eligible(s, i, t.route, t.engine, t.cars, action.mode ?? t.mode);
         t.mode = action.mode ?? t.mode;
         t.delay = action.delay ?? t.delay;
         break;
@@ -211,6 +219,7 @@ function act(s, action, i) {
       check(!t.progress, "Wait until the train is at a station");
       if (type === "refit") {
         const { capacity } = consist(t.engine, cars, t.mode, t.delay);
+        if (s.version === 3) eligible(s, i, t.route, t.engine, cars, t.mode);
         spend(s, i, (cars - t.cars) * (cars > t.cars ? 5000 : 2500));
         t.cars = cars;
         t.capacity = capacity;
@@ -232,7 +241,7 @@ function act(s, action, i) {
       const credit = Math.floor(engines[t.engine].cost / 2);
       if (type === "replace") {
         consist(engine, t.cars, t.mode, t.delay);
-        eligible(s, i, t.route, engine);
+        eligible(s, i, t.route, engine, t.cars, t.mode);
         spend(s, i, engines[engine].cost - credit);
         t.engine = engine;
         t.wear = 0;
@@ -514,8 +523,9 @@ function operate(s) {
     }
     t.status = "Running";
     t.wear++;
-    if (limit === 1) {
-      expense(c, t, move(t, l));
+    if (limit === 1 || l.alignment) {
+      expense(c, t, move(t, l, limit));
+      if (limit < 1 && t.progress === limit) t.status = "Signal";
     } else {
       // Use the regular integrator with the red signal as its stopping
       // point. Preserve the original line geometry and speed restrictions.
@@ -550,7 +560,17 @@ function plan(s, i) {
         t.revenue > t.expenses &&
         t.wear >= 80,
     );
-    if (candidate && cost <= Math.min(c.cash - reserve, s.mandate.limit)) {
+    if (
+      candidate &&
+      cost <= Math.min(c.cash - reserve, s.mandate.limit) &&
+      candidate.route.slice(1).every((b, j) => {
+        const a = candidate.route[j],
+          l = lineBetween(s, a, b, i);
+        return [a, b].every((from) =>
+          tractionFits(s, l, from, 1, candidate.cars, candidate.mode),
+        );
+      })
+    ) {
       act(s, { type: "replace", id: candidate.id, engine: 1 }, 0);
       log(s, "Ironvale Rail replaced a worn Pioneer with a Ranger");
       return;
@@ -573,33 +593,45 @@ function plan(s, i) {
           continue;
         const competitors = s.lines.filter((l) => connects(l, a, b));
         if (competitors.some((l) => l.owner === i)) continue;
-        const cost = quote(s, a, b, {}, i).cost;
-        const engine =
-          available(s, 1) &&
-          Math.min(c.cash - reserve, i ? Infinity : s.mandate.limit) >=
-            cost + 112000
-            ? 1
-            : 0;
-        const outward = forecast(s, a, b, { engine }, i);
-        if (
-          cost + outward.cost >
-          Math.min(c.cash - reserve, i ? Infinity : s.mandate.limit)
-        )
-          continue;
-        const back = forecast(s, b, a, { engine }, i);
-        const annual =
-          ((outward.profit + back.profit) * 365) / (outward.days + back.days);
-        const synergy =
-          1 +
-          0.2 * Number(town.stations[i] > 0) +
-          0.2 * Number(dest.stations[i] > 0);
-        const value =
-          (annual * synergy) /
-          ((cost + outward.cost) *
-            (1 + (competitors.length * 3) / Math.max(0.1, aggression)));
-        if (value > score && value > 0.08) {
-          score = value;
-          best = { a, b, engine };
+        for (const track of s.version === 3
+          ? alignmentChoices(s, a, b, i)
+          : [null]) {
+          const alignment = track?.id;
+          const line = quote(s, a, b, { alignment }, i);
+          const { cost } = line;
+          const engine =
+            available(s, 1) &&
+            Math.min(c.cash - reserve, i ? Infinity : s.mandate.limit) >=
+              cost + 112000
+              ? 1
+              : 0;
+          if (
+            ![a, b].every((from) =>
+              tractionFits(s, line, from, engine, 3, "Auto"),
+            )
+          )
+            continue;
+          const outward = forecast(s, a, b, { engine, alignment }, i);
+          if (
+            cost + outward.cost >
+            Math.min(c.cash - reserve, i ? Infinity : s.mandate.limit)
+          )
+            continue;
+          const back = forecast(s, b, a, { engine, alignment }, i);
+          const annual =
+            ((outward.profit + back.profit) * 365) / (outward.days + back.days);
+          const synergy =
+            1 +
+            0.2 * Number(town.stations[i] > 0) +
+            0.2 * Number(dest.stations[i] > 0);
+          const value =
+            (annual * synergy) /
+            ((cost + outward.cost) *
+              (1 + (competitors.length * 3) / Math.max(0.1, aggression)));
+          if (value > score && value > 0.08) {
+            score = value;
+            best = { a, b, engine, alignment };
+          }
         }
       }
     }

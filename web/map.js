@@ -1,4 +1,7 @@
-import { scenery } from "./scenery.js";
+import { scenery, valleyScenery } from "./scenery.js";
+import { alignmentChoices } from "./operations.js";
+import { blockKm, metersPerUnit, trackPoint } from "./track.js";
+import { valleyTrack } from "./valley.js";
 
 const colors = ["#007e74", "#c2562d", "#7042aa", "#38578b", "#ab3b63"];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -40,8 +43,79 @@ function stroke(c, color, w, dash = []) {
   c.stroke();
 }
 
+function surveyedCurve(geometry) {
+  return {
+    length: geometry.length / metersPerUnit,
+    point(t) {
+      return trackPoint(geometry, geometry.length * t);
+    },
+    trace(c) {
+      c.beginPath();
+      geometry.points.forEach(({ x, y }, i) =>
+        i ? c.lineTo(x, y) : c.moveTo(x, y),
+      );
+    },
+  };
+}
+
+function structure(c, geometry, start, end) {
+  c.beginPath();
+  const a = trackPoint(geometry, start),
+    b = trackPoint(geometry, end);
+  c.moveTo(a.x, a.y);
+  for (const part of geometry.segments) {
+    if (part.start > start && part.start < end) c.lineTo(part.a.x, part.a.y);
+  }
+  c.lineTo(b.x, b.y);
+  stroke(c, "#263c3e", 15);
+  stroke(c, "#d6c2a0", 11, [5, 2]);
+}
+
+function engineering(c, geometry) {
+  for (const { a, b, grade } of geometry.segments) {
+    c.beginPath();
+    c.moveTo(a.x, a.y);
+    c.lineTo(b.x, b.y);
+    stroke(c, Math.abs(grade) >= 0.025 ? "#c45129" : "#ffe18a", 4);
+  }
+  const marker = (distance, label, color) => {
+    const { x, y } = trackPoint(geometry, distance);
+    c.fillStyle = color;
+    c.fillRect(x - 4, y - 4, 8, 8);
+    if (!label) return;
+    c.font = "bold 12px sans-serif";
+    c.strokeStyle = "#173334";
+    c.lineWidth = 3;
+    c.strokeText(label, x + 7, y - 7);
+    c.fillStyle = "#fff5d2";
+    c.fillText(label, x + 7, y - 7);
+  };
+  for (
+    let mark = blockKm * 1000;
+    mark < geometry.length;
+    mark += blockKm * 1000
+  )
+    marker(mark, "", "#284654");
+  for (const { start, end, clearance } of geometry.water)
+    marker((start + end) / 2, `Water +${clearance.toFixed(1)} m`, "#70d8de");
+  for (const { distance, kind, type, clearance } of geometry.junctions)
+    marker(
+      distance,
+      type === "level"
+        ? "Road · level"
+        : `${kind === "rail" ? "Rail" : "Road"} ${clearance.toFixed(1)} m`,
+      "#f1ad80",
+    );
+}
+
 function rails(c, curve, l, traffic, count) {
-  if (l.bridge) {
+  if (l.alignment) {
+    const { geometry } = valleyTrack(l.alignment);
+    for (const { start, end } of geometry.water)
+      structure(c, geometry, start, end);
+    for (const { start, end, type } of geometry.junctions)
+      if (type === "over") structure(c, geometry, start, end);
+  } else if (l.bridge) {
     c.beginPath();
     let bridge = false;
     for (let i = 0; i <= curve.length; i += 5) {
@@ -408,11 +482,20 @@ export function createMap(canvas, onTown, onConnect) {
 
   function render(
     s,
-    { selected, from, hover, overlay, follow, cinematic = false, quality } = {},
+    {
+      selected,
+      from,
+      hover,
+      overlay,
+      follow,
+      cinematic = false,
+      quality,
+      draft,
+    } = {},
   ) {
     const worldKey = s.seed + ":" + s.region;
     if (worldKey !== key) {
-      map = scenery(s);
+      map = s.version === 3 ? valleyScenery(s) : scenery(s);
       key = worldKey;
       home();
       dirty = true;
@@ -457,6 +540,7 @@ export function createMap(canvas, onTown, onConnect) {
       selected,
       from,
       hover,
+      draft,
       overlay,
       follow,
       cinematic,
@@ -474,10 +558,14 @@ export function createMap(canvas, onTown, onConnect) {
     constrain();
     const routes = new Map();
     for (const l of s.lines) {
-      const curve = alignment(s.towns[l.a], s.towns[l.b], l.owner);
+      const surveyed = valleyTrack(l.alignment);
+      const curve = surveyed
+        ? surveyedCurve(surveyed.geometry)
+        : alignment(s.towns[l.a], s.towns[l.b], l.owner);
+      const dir = surveyed && l.a !== surveyed.a ? -1 : 1;
       routes.set(l, curve);
-      routes.set([l.a, l.b, l.owner].join(), { curve, dir: 1, l });
-      routes.set([l.b, l.a, l.owner].join(), { curve, dir: -1, l });
+      routes.set([l.a, l.b, l.owner].join(), { curve, dir, l });
+      routes.set([l.b, l.a, l.owner].join(), { curve, dir: -dir, l });
     }
     const traffic = new Map(),
       moving = [];
@@ -508,14 +596,37 @@ export function createMap(canvas, onTown, onConnect) {
     c.scale(scale, scale);
     c.translate(-camera.x, -camera.y);
     c.drawImage(map.canvas, -map.pad, -map.pad, map.width, map.height);
-    for (const l of s.lines)
+    for (const l of s.lines) {
       rails(c, routes.get(l), l, overlay === "Traffic", traffic.get(l));
+      if (overlay === "Engineering" && l.alignment)
+        engineering(c, valleyTrack(l.alignment).geometry);
+    }
     const dragging = drag?.moved && drag.id != null;
     const origin = dragging ? drag.id : from;
     const destination = dragging ? hovered : (hover ?? hovered);
     const a = s.towns[origin],
       b = s.towns[destination] ?? (dragging && mouse ? location(mouse) : null);
-    if (a && b && a !== b) {
+    if (
+      s.version === 3 &&
+      a &&
+      s.towns[destination] &&
+      origin !== destination
+    ) {
+      const choices = alignmentChoices(s, origin, destination);
+      const active = choices.find((t) => t.id === draft) ?? choices[0];
+      for (const track of choices) {
+        const curve = surveyedCurve(track.geometry);
+        curve.trace(c);
+        stroke(c, "#173c38", track === active ? 8 : 5);
+        stroke(
+          c,
+          track === active ? "#ffcc55" : "#c4dbc7",
+          track === active ? 5 : 3,
+          [10, 6],
+        );
+      }
+      if (active && overlay === "Engineering") engineering(c, active.geometry);
+    } else if (s.version !== 3 && a && b && a !== b) {
       alignment(a, b, 0).trace(c);
       stroke(c, "#173c38", 8);
       stroke(c, "#ffcc55", 5, [10, 6]);

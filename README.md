@@ -6,6 +6,10 @@ Ironvale is a single-player regional railway and business sandbox. Build a freig
 
 ## First ten minutes
 
+On the redesign branch, a fresh game opens in **Alder Valley**. Choose **Plan this route** to compare the Bracken Farm–Alder Mill surveys. The ridge pass is cheaper and faster with a light train. The river bypass can handle a heavier consist. Use **Map layers → Engineering** to see grades, crossing clearances and distance references. Buy a train for the selected alignment and press Play. A passenger shuttle between Alder Mill and Ferry Market or an extension toward Slate End or Rowan Halt can follow whenever you choose.
+
+The opening below describes the released Alpine game. It is also available through **Game menu → New game**.
+
 1. **Connect two towns.** Choose **Plan this route** or drag from Bellwick to Millhaven. Check the price, then build. New stations are included. You can undo the last construction while paused until another transaction changes the company.
 2. **Buy a train.** The Pioneer with three cars fits the default budget. Auto loads grain outbound and takes passengers on the return journey. Choose **Buy & dispatch**, then Play. The train continues to shuttle. The dispatcher compares equipment using current orders.
 3. **Follow the money.** Open Trains to follow a service. Check operating costs in Finance. Extend the railway to Arden to move flour from the mill to a bakery. A factory without inputs can lose money. Check Industry before buying.

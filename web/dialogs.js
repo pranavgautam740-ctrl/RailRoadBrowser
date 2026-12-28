@@ -14,6 +14,7 @@ import {
   esc,
   icon,
 } from "./ui.js";
+import { valley } from "./valley.js";
 export function newWorld() {
   return (
     "<p>Start a sandbox with all technologies available. Every map has its own towns and industries.</p>" +
@@ -28,11 +29,12 @@ export function newWorld() {
       "regionChoice",
       "Landscape",
       [
+        [valley, "Alder Valley · Authored survey region"],
         ["Alpine", "Alpine valleys · Europe"],
         ["Deccan", "Deccan plains · India"],
         ["Frontier", "Frontier range · North America"],
       ],
-      "Alpine",
+      valley,
     ) +
     select("difficulty", "Difficulty", levels, "Balanced") +
     '<div class="row">' +

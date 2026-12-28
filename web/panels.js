@@ -6,7 +6,13 @@ import {
   sharePrice,
   price,
 } from "./sim.js";
-import { upkeep, lineBetween, recommend } from "./operations.js";
+import {
+  alignmentChoices,
+  upkeep,
+  lineBetween,
+  recommend,
+} from "./operations.js";
+import { valleyTrack } from "./valley.js";
 import {
   esc,
   icon,
@@ -34,7 +40,7 @@ import {
 
 const lineDesc = (l) =>
   [
-    l.km + " km",
+    (l.alignment ? l.km.toFixed(2) : l.km) + " km",
     l.double ? "Double" : "Single",
     l.electric && "Electric",
     l.bridge && "Bridge",
@@ -77,16 +83,70 @@ export function survey(s, a, b, opts) {
   const q = quote(s, a, b, opts),
     old = lineBetween(s, a, b, 0);
   const f = forecast(s, a, b, opts);
+  const alignment = valleyTrack(q.alignment);
+  const geometry = alignment?.geometry;
+  const direction = a === alignment?.a ? 1 : -1;
+  const grade = geometry
+    ? [
+        direction === 1 ? geometry.maxGrade : -geometry.minGrade,
+        direction === 1 ? geometry.minGrade : -geometry.maxGrade,
+      ]
+    : [];
+  const alternatives = alignment
+    ? alignmentChoices(s, a, b).filter((t) => t !== alignment)
+    : [];
+  const structureShare =
+    Number(!old) + (opts.double && !old?.double ? 0.65 : 0);
   return (
     card(
-      row("Distance", q.km + " km") +
-        row("Grade", q.grade + "%") +
-        row(
-          "Civil works",
-          [q.bridge && "Bridge", q.tunnel && "Tunnel"]
-            .filter(Boolean)
-            .join(" + ") || "Standard",
-        ) +
+      row("Distance", (geometry ? q.km.toFixed(2) : q.km) + " km") +
+        (geometry
+          ? row(
+              "Local grades",
+              grade.map((g) => (g * 100).toFixed(2) + "%").join(" / "),
+            ) +
+            row(
+              "Tightest radius",
+              Number.isFinite(geometry.minRadius)
+                ? Math.round(geometry.minRadius) + " m"
+                : "Straight",
+            ) +
+            row("Water crossings", geometry.water.length) +
+            geometry.water
+              .map(({ start, end, clearance }) =>
+                row(
+                  "Water bridge",
+                  `${Math.round(end - start)} m · ${clearance.toFixed(1)} m clear`,
+                ),
+              )
+              .join("") +
+            geometry.junctions
+              .map(({ kind, type, clearance }) =>
+                row(
+                  kind === "road" ? "Road crossing" : "Rail crossing",
+                  type === "level"
+                    ? "Level"
+                    : `${Math.abs(clearance).toFixed(1)} m clear`,
+                ),
+              )
+              .join("") +
+            row(
+              "Structures in quote",
+              money(
+                Math.round(
+                  alignment.structureCost *
+                    structureShare *
+                    s.rules.construction,
+                ),
+              ),
+            )
+          : row("Grade", q.grade + "%") +
+            row(
+              "Civil works",
+              [q.bridge && "Bridge", q.tunnel && "Tunnel"]
+                .filter(Boolean)
+                .join(" + ") || "Standard",
+            )) +
         row("Daily upkeep", money(upkeep(s, q))) +
         row("Construction", money(q.cost)),
     ) +
@@ -99,7 +159,15 @@ export function survey(s, a, b, opts) {
     note(
       `Pioneer · 3 cars · ${esc(f.cargo || "No load")}<br>Estimated first leg ${profit(f.profit)} in ${f.days} days. Train costs ${money(f.cost)} extra.`,
     ) +
-    (old ? secondary("line " + old.id, "Manage existing line") : "")
+    (old ? secondary("line " + old.id, "Manage existing line") : "") +
+    alternatives
+      .map((track) => {
+        const other = quote(s, a, b, { ...opts, alignment: track.id });
+        return note(
+          `${track.name} · ${other.km.toFixed(2)} km · ${money(other.cost)}`,
+        );
+      })
+      .join("")
   );
 }
 export function orderInfo(s, a, b, opts) {
@@ -467,6 +535,7 @@ export function builder(s, a, b) {
     "Survey track",
     "<p>Select two towns on the map, drag between them or choose below.</p>" +
       stops(s, a, b, [[-1, "Select town"], ...towns(s)]) +
+      (s.version === 3 ? '<div id="alignment-options"></div>' : "") +
       check("double", "Double track", old?.double, old?.double) +
       check("electric", "Electrify", old?.electric, old?.electric) +
       '<div id="estimate"></div>' +

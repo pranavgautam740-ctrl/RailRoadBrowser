@@ -1,5 +1,11 @@
 import { newGame, step, command, forecast, quote } from "./sim.js";
-import { lineBetween, path, itinerary } from "./operations.js";
+import {
+  alignmentChoices,
+  lineBetween,
+  path,
+  itinerary,
+} from "./operations.js";
+import { valley } from "./valley.js";
 import { createMap } from "./map.js";
 import * as db from "./storage.js";
 import {
@@ -15,6 +21,7 @@ import {
   date,
   companyLines,
   fleet,
+  select,
   townName,
 } from "./ui.js";
 import {
@@ -50,7 +57,7 @@ const fields = (...ids) =>
       ];
     }),
   );
-let s = newGame(),
+let s = newGame({ region: valley }),
   screen = "",
   id = null,
   a = -1,
@@ -164,6 +171,7 @@ function toolbar() {
       Alpine: "Alpine Valley",
       Deccan: "Deccan Plains",
       Frontier: "Frontier Range",
+      [valley]: valley,
     }[s.region];
 }
 const challenges = {
@@ -400,7 +408,7 @@ function open(name, i, j) {
 }
 function options() {
   return screen === "build"
-    ? fields("double", "electric")
+    ? { ...fields("double", "electric"), alignment: $("#alignment")?.value }
     : {
         engine: Number(value("engine")),
         route: itinerary(s, a, b, Number(value("via"))),
@@ -410,6 +418,22 @@ function options() {
 function estimate() {
   a = Number(value("origin"));
   b = Number(value("end"));
+  const slot = $("#alignment-options");
+  if (slot) {
+    const choices = alignmentChoices(s, a, b);
+    const key = choices.map((track) => track.id).join();
+    if (slot.dataset.key !== key) {
+      slot.dataset.key = key;
+      slot.innerHTML = choices.length
+        ? select(
+            "alignment",
+            "Surveyed alignment",
+            choices.map((track) => [track.id, track.name]),
+            choices[0].id,
+          )
+        : "";
+    }
+  }
   try {
     $("#estimate").innerHTML =
       a < 0 || b < 0
@@ -464,6 +488,7 @@ function suggest() {
   for (const [i, t] of s.towns.entries())
     for (const [j, u] of s.towns.entries()) {
       if (t.product !== u.input || lineBetween(s, i, j, 0)) continue;
+      if (s.version === 3 && !alignmentChoices(s, i, j).length) continue;
       const f = forecast(s, i, j),
         cost = quote(s, i, j).cost + f.cost;
       const score = f.profit / f.days / cost;
@@ -532,7 +557,10 @@ async function act(action, ...args) {
     case "layers":
       dialog(
         "Map layers",
-        ["Terrain", "Supply", "Traffic"]
+        (s.version === 3
+          ? ["Terrain", "Supply", "Traffic", "Engineering"]
+          : ["Terrain", "Supply", "Traffic"]
+        )
           .map((layer) =>
             secondary(
               "layer " + layer,
@@ -540,7 +568,10 @@ async function act(action, ...args) {
             ),
           )
           .join("") +
-          "<p>Supply shows local cargo. Traffic shows station activity and colors lines by use.</p>",
+          "<p>Supply shows local cargo. Traffic shows station activity and colors lines by use.</p>" +
+          (s.version === 3
+            ? "<p>Engineering marks steep grades, 3 km reference points and crossing clearances.</p>"
+            : ""),
       );
       break;
     case "layer":
@@ -791,7 +822,7 @@ document.addEventListener("change", async (e) => {
   if (el.id === "scenario") {
     const [description, region, year] = challenges[el.value] ?? [
       "Play at your own pace without a fixed objective.",
-      "Alpine",
+      valley,
       1900,
     ];
     $("#brief").textContent = description;
@@ -802,7 +833,9 @@ document.addEventListener("change", async (e) => {
     $("#capital").value = newGame({ difficulty: el.value }).companies[0].cash;
     $("#rivals").value = el.value === "Creative" ? 0 : 2;
   }
-  if ($("#estimate")) {
+  // Number inputs already refresh the estimate as they are edited. Replacing
+  // Buy & dispatch again on blur can swallow the click that moved focus.
+  if ($("#estimate") && el.type !== "number") {
     if (screen === "build" && ["origin", "end"].includes(el.id)) {
       const old = lineBetween(
         s,
@@ -892,6 +925,7 @@ function frame(now) {
     selected: screen === "town" ? id : null,
     from: screen === "build" ? a : null,
     hover: screen === "build" && b >= 0 ? b : null,
+    draft: screen === "build" ? $("#alignment")?.value : undefined,
     overlay,
     follow,
     cinematic,

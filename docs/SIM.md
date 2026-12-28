@@ -1,5 +1,13 @@
 # Simulation notebook
 
+## Alder Valley surveyed track
+
+Alder Valley is one fixed region with five settlements. Seed affects simulation randomness. The hill profile, river polygon and water level, local road, quarry railway and surveyed control points are authored in `web/valley.js`. Each survey compiles once to a tessellated 3D centerline. The canvas, costs, route length, train progress and 3 km signal spacing consume that survey. The saved alignment references its catalog ID. Persisted distance is rounded to the nearest millimetre.
+
+One map unit is 80 m horizontally. Local grades use rise over horizontal run. The track distance sums the 3D segments. The radius comes from three consecutive plan-view points, and bend speed uses 0.65 m/s² lateral acceleration. The foreground simulation integrates traction, signed grade, rolling resistance and braking along those segments in both directions. A red signal substitutes its path distance as the target. A fully laden consist must be able to restart on the steepest climb for its cargo mode. Rival planners compare available surveys using the same quotes and train forecasts. The transport fare uses the shortest surveyed corridor between the stops so selecting a detour does not raise the fare.
+
+Water spans are clipped against the river polygon and checked at the lowest rail elevation on each span. Road and railway intersections use the vertical difference at the crossing centerline. The road level crossing and the bridge above the static quarry railway are survey features. Road traffic, railway junction interlocking, freeform surveying, tunnelling and structural loading are outside this fixture. The Engineering layer shows sampled grade, 3 km distance marks and the crossing measurements. Earlier Alpine, Deccan and Frontier saves continue to use the original model described below.
+
 A day is one call to `step(state)`. The calendar has 365 days per year. The caller chooses how quickly to request days. The engine has no real-time input, UI, disk access, remote services or offline accrual. Calls to `command(state, action)` take effect immediately, including during pause. Only the engine should change state. A fixed seed, initial options and sequence of day and command inputs reproduce play within the same runtime. Native floating-point math can vary between engines.
 
 ## Geography and rail operations

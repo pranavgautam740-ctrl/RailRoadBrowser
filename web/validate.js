@@ -5,7 +5,11 @@ import {
   lineBetween,
   engines,
   endpoints,
+  trackMetrics,
+  tractionFits,
 } from "./operations.js";
+import { blockKm } from "./track.js";
+import { valleyTrack, tracksBetween } from "./valley.js";
 
 function fields(object, keys) {
   check(object && typeof object === "object" && !Array.isArray(object));
@@ -26,7 +30,6 @@ function money(...amounts) {
 // At 193 km/h and 0.65 m/s² the longest braking distance is 2.22 km.
 // Leave a full 3 km section behind a leader to cover this plus its length.
 export function signalLimits(line, trains, limits) {
-  const blockKm = 3;
   let limit = 1;
   trains.sort((a, b) => b.progress - a.progress);
   for (const t of trains) {
@@ -59,7 +62,9 @@ export function migrate(s) {
 }
 export function validate(s) {
   check(
-    s?.version === 2 && integer(s.day, 0, 1e8) && integer(s.rng, 0, 4294967295),
+    [2, 3].includes(s?.version) &&
+      integer(s.day, 0, 1e8) &&
+      integer(s.rng, 0, 4294967295),
   );
   array(s.companies, 1, 5);
   const n = s.companies.length;
@@ -74,6 +79,7 @@ export function validate(s) {
     ...Object.fromEntries(Object.entries(s.rules)),
   });
   fields(s, base);
+  check(s.version === base.version, "Save version does not match its region");
   fields(s.mandate, base.mandate);
   check(
     integer(s.mandate.limit, 0, 1e10) &&
@@ -179,6 +185,7 @@ export function validate(s) {
     );
   }
   const links = new Set(),
+    alignments = new Set(),
     ids = new Set(),
     lanes = new Map(),
     inbound = s.towns.map((t) => t.supply);
@@ -191,7 +198,8 @@ export function validate(s) {
   for (const l of s.lines) {
     fields(
       l,
-      "a b km grade bridge tunnel double electric cost owner id closed",
+      "a b km grade bridge tunnel double electric cost owner id closed" +
+        (s.version === 3 ? " alignment" : ""),
     );
     entity(l);
     const { a, b, owner: i } = l;
@@ -199,7 +207,21 @@ export function validate(s) {
     const key = [i, Math.min(a, b), Math.max(a, b)].join("/");
     check(!links.has(key) && s.towns[a].stations[i] && s.towns[b].stations[i]);
     links.add(key);
-    for (const [k, v] of Object.entries(corridor(s, a, b))) check(l[k] === v);
+    let info;
+    if (s.version === 3) {
+      const track = valleyTrack(l.alignment);
+      check(
+        track?.geometry.usable && tracksBetween(a, b).includes(track),
+        "Unknown surveyed alignment",
+      );
+      check(
+        ![...alignments].some((id) => track.conflicts.has(id)),
+        "Conflicting surveyed alignments",
+      );
+      alignments.add(track.id);
+      info = trackMetrics(track, a, b);
+    } else info = corridor(s, a, b);
+    for (const [k, v] of Object.entries(info)) check(l[k] === v);
     check(
       [l.closed, l.double, l.electric].every((x) => typeof x === "boolean") &&
         integer(l.cost, 0, 1e8),
@@ -223,6 +245,12 @@ export function validate(s) {
     for (let j = 1; j < route.length; j++) {
       const l = lineBetween(s, route[j - 1], route[j], t.owner);
       check(l && (l.electric || !engines[engine].electric));
+      check(
+        [l.a, l.b].every((from) =>
+          tractionFits(s, l, from, engine, cars, mode),
+        ),
+        "Fully loaded consist is too heavy for this alignment",
+      );
     }
     check(integer(t.load, 0, t.capacity) && statuses.includes(t.status));
     money(t.revenue, t.expenses);

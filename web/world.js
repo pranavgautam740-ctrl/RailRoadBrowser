@@ -1,3 +1,5 @@
+import { terrainHeight, valley, valleyTowns } from "./valley.js";
+
 // Fixed settlement anchors keep map labels separated across procedural seeds.
 const layout = [
   [360, 455, "Grain", ""],
@@ -106,14 +108,14 @@ export function newGame(options = {}) {
       integer(year, 1800, 2200) &&
       integer(seed, 0, 4294967295) &&
       typeof region === "string" &&
-      Object.hasOwn(names, region) &&
+      (Object.hasOwn(names, region) || region === valley) &&
       typeof historical === "boolean" &&
       integer(rivals, 0, 4) &&
       integer(capital, 0, 1e10),
     "Invalid world options",
   );
   const s = {
-    version: 2,
+    version: region === valley ? 3 : 2,
     reports: [],
     mandate: { limit: 1e10, focus: "Any", replace: false },
     day: 0,
@@ -151,26 +153,41 @@ export function newGame(options = {}) {
     };
   });
   const jitter = () => Math.round(random(s) * 44) - 22;
-  s.towns = layout.map(([x, y, product, input], i) => ({
-    name: names[region].split(" ")[i],
-    x: x + jitter(),
-    y: y + jitter(),
-    product,
-    input,
-    elevation:
-      [385, 428][i] ??
-      Math.round(100 + random(s) * (region === "Alpine" ? 950 : 500)),
-    population: Math.round(12000 + random(s) * 40000),
-    stock: input ? 0 : 90,
-    supply: 0,
-    owner: -1,
-    level: 1,
-    profit: 0,
-    stations: Array(rivals + 1).fill(0),
-    waiting: layout.map((_, j) =>
-      i === j ? 0 : Math.round(10 + random(s) * 40),
-    ),
-  }));
+  const authored = region === valley;
+  const placements = authored ? valleyTowns : layout;
+  s.towns = placements.map((entry, i) => {
+    const [x, y] = entry;
+    const [name, product, input, population] = authored
+      ? entry.slice(2)
+      : [names[region].split(" ")[i], ...entry.slice(2)];
+    return {
+      name,
+      x: x + (authored ? 0 : jitter()),
+      y: y + (authored ? 0 : jitter()),
+      product,
+      input,
+      elevation: authored
+        ? terrainHeight(x, y)
+        : ([385, 428][i] ??
+          Math.round(100 + random(s) * (region === "Alpine" ? 950 : 500))),
+      population: population ?? Math.round(12000 + random(s) * 40000),
+      stock: input ? 0 : 90,
+      supply: 0,
+      owner: -1,
+      level: 1,
+      profit: 0,
+      stations: Array(rivals + 1).fill(0),
+      waiting: placements.map((_, j) =>
+        i === j
+          ? 0
+          : authored
+            ? i + j === 3 && i > 0
+              ? 48
+              : 24
+            : Math.round(10 + random(s) * 40),
+      ),
+    };
+  });
   s.reports.push(snapshot(s));
   return s;
 }

@@ -2,6 +2,8 @@
 
 Save slots live in IndexedDB in the current browser profile on this particular site. Clearing site data, running low on disk space, using private browsing or changing site address can leave you without your slots. Keep a downloaded JSON backup before clearing storage, moving computers or switching browsers. Multiple tabs can overwrite each other. Play in one tab.
 
+The redesign uses the separate `ironvale-redesign` database. It leaves the original `ironvale` database and its slots untouched, even when both builds use the same browser origin. Bring an older world into the redesign through an explicit JSON backup import. Version 1 and 2 backups continue with their original regional and track model. Alder Valley uses state version 3 and saves the authored alignment ID with each line. Validation checks that the version matches the region and that the stored line agrees with that survey. The published game cannot load Alder Valley backups.
+
 Ironvale reads imports locally. Loading restores the exact recorded simulation day. There is no catch-up based on wall time. Importing a file through `readFile` has no database side effects. A subsequent save is needed for a permanent slot. Save files contain your full company and world history as retained by the simulation. They are readable JSON, so share them only if you want others to see your game.
 
 ## Maintenance

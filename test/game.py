@@ -31,6 +31,7 @@ def play(address):
           setTimeout(()=>resolve(false),20000)
         })"""), ("Offline cache failed to install",errors)
         panel = page.locator("aside")
+        original_region = page.locator("#region").inner_text()
 
         def click(*actions):
             for action in actions:
@@ -87,7 +88,7 @@ def play(address):
         expect(page.locator("#region")).to_contain_text("Deccan")
         click("saves", "load 1")
         expect(page.locator("#toast")).to_contain_text("Restored")
-        expect(page.locator("#region")).to_contain_text("Alpine")
+        expect(page.locator("#region")).to_have_text(original_region)
         assert saved == (cash(), page.locator("#date").inner_text())
         click("towns", "town 0")
         expect(panel).to_contain_text("Ironvale Rail")

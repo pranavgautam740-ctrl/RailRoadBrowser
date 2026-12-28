@@ -77,7 +77,8 @@ function latest(record) {
 
 function transact(slot, mode, action) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("ironvale", 1);
+    // This branch leaves the original release's slots and autosave untouched.
+    const open = indexedDB.open("ironvale-redesign", 1);
     open.onupgradeneeded = () =>
       open.result.createObjectStore("slots", { keyPath: "slot" });
     open.onerror = () => reject(open.error);

@@ -23,6 +23,8 @@ const publicFiles = [
   "storage.js",
   "style.css",
   "validate.js",
+  "track.js",
+  "valley.js",
   "world.js",
 ];
 const assets = new Map();

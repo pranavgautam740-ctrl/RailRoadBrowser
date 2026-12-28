@@ -1,3 +1,5 @@
+import { terrainHeight, water, valleyWays } from "./valley.js";
+
 // Original procedural scenery for Ironvale. Terrain is rasterised once, then
 // villages, vegetation and other isometric objects are painted back to front.
 const pad = 360,
@@ -5,6 +7,94 @@ const pad = 360,
   height = 1000 + pad * 2;
 const river = (y) => 870 + 135 * Math.sin(y / 132) + 35 * Math.sin(y / 49);
 const clamp = (v) => Math.max(0, Math.min(1, v));
+
+export function valleyScenery(s) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.translate(pad, pad);
+  for (let y = -pad; y < 1000 + pad; y += 5) {
+    for (let x = -pad; x < 1600 + pad; x += 5) {
+      const z = terrainHeight(x, y);
+      const relief = Math.floor(Math.max(0, z - 160) / 45);
+      const light = (terrainHeight(x - 5, y - 5) - z) * 0.22;
+      ctx.fillStyle =
+        z < 160
+          ? "#347880"
+          : `hsl(${88 - relief * 3} 24% ${51 + relief * 2 + light}%)`;
+      ctx.fillRect(x, y, 5, 5);
+    }
+  }
+  const trace = (points) => {
+    ctx.beginPath();
+    points.forEach(({ x, y }, i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  };
+  trace(water.polygon);
+  ctx.closePath();
+  ctx.fillStyle = "#367c87";
+  ctx.fill();
+  ctx.strokeStyle = "#a7c4ab";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  for (const [x, y, w, h] of [
+    [165, 414, 45, 52],
+    [205, 459, 63, 38],
+    [767, 396, 76, 43],
+    [1128, 449, 74, 38],
+    [397, 828, 84, 47],
+  ]) {
+    ctx.fillStyle = "#b9ac69";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#8c814d";
+    ctx.lineWidth = 1.2;
+    for (let row = 4; row < h; row += 6) {
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + row);
+      ctx.lineTo(x + w - 3, y + row);
+      ctx.stroke();
+    }
+  }
+  for (const { kind, track } of valleyWays) {
+    trace(track.points);
+    ctx.strokeStyle = kind === "road" ? "#d7cba0" : "#534642";
+    ctx.lineWidth = kind === "road" ? 4 : 6;
+    ctx.stroke();
+    if (kind === "rail") {
+      ctx.setLineDash([2, 4]);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#dbcfb2";
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  for (const [i, town] of s.towns.entries()) {
+    const blocks =
+      i === 2
+        ? [
+            [-28, -18],
+            [14, -8],
+            [6, 20],
+            [28, 12],
+          ]
+        : [
+            [-17, 10],
+            [10, 12],
+            [7, -6],
+          ];
+    for (const [dx, dy] of blocks) {
+      const x = town.x + dx,
+        y = town.y + dy;
+      ctx.fillStyle = "#596651";
+      ctx.fillRect(x + 4, y + 3, 20, 12);
+      ctx.fillStyle = "#e1ce9e";
+      ctx.fillRect(x, y, 18, 11);
+      ctx.fillStyle = i === 1 ? "#79554f" : "#965d42";
+      ctx.fillRect(x - 2, y - 4, 22, 8);
+    }
+  }
+  return { canvas, pad, width, height };
+}
 
 function generator(seed) {
   return () =>
