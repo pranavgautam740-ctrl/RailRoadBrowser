@@ -113,6 +113,11 @@ function chime() {
 function pace(n) {
   speed = n;
   if (n) {
+    if (
+      s.version === 3 &&
+      $("#toast").textContent === "Train ready · Press Play to depart"
+    )
+      $("#toast").textContent = "";
     if (undo && screen === "line")
       aside.querySelector("[data-do=undo]")?.remove();
     lastSpeed = n;
@@ -153,10 +158,29 @@ const tabs = [
   ["firms", "firms", "Companies"],
 ];
 function toolbar() {
+  const isValley = s.version === 3;
+  document.body.classList.toggle("valley", isValley);
   $("nav").innerHTML = tabs
-    .map(([name, svg, text]) =>
-      btn(name, icon(svg) + text, screen === name ? "active" : ""),
-    )
+    .map(([name, svg, text]) => {
+      const active = screen === name;
+      if (!isValley) return btn(name, icon(svg) + text, active ? "active" : "");
+      if (name === "build") {
+        const opening =
+          !companyLines(s).length && alignmentChoices(s, 0, 1).length;
+        return btn(
+          active ? "close" : opening ? "survey 0 1" : "build",
+          icon(svg) + (active ? "Exit survey" : "Survey track"),
+          "survey-tool" + (active ? " active" : ""),
+          active ? "Exit survey" : "Survey track",
+        );
+      }
+      return btn(
+        name,
+        icon(svg) + '<span class="nav-label">' + text + "</span>",
+        active ? "active" : "",
+        text,
+      );
+    })
     .join("");
   $("#menu").innerHTML =
     glyph("saves", "save", "Save & load") + glyph("menu", "menu", "Game menu");
@@ -249,6 +273,11 @@ function objective() {
     return challenge(lines, trains);
   if (!tips || trains.some((t) => t.revenue))
     return undo ? secondary("undo", "Undo construction") : "";
+  if (s.version === 3) {
+    if (!lines.length) return "";
+    if (!trains.length) return secondary("order", "Choose train");
+    return speed ? "" : secondary("toggle", "Start service");
+  }
   const [title, text, action, label] = trains.length
     ? [
         "First departure",
@@ -403,6 +432,8 @@ function open(name, i, j) {
   aside.hidden = false;
   aside.scrollTop = 0;
   if ($("#estimate")) estimate();
+  if (name === "build" && s.version === 3)
+    map.survey(alignmentChoices(s, a, b));
   toolbar();
   hud();
 }
@@ -588,7 +619,8 @@ async function act(action, ...args) {
       break;
     case "follow":
       follow = s.trains.indexOf(train);
-      map.zoom(1.6);
+      if (s.version === 3) map.followZoom();
+      else map.zoom(1.6);
       close();
       break;
     case "suggest":
@@ -847,6 +879,12 @@ document.addEventListener("change", async (e) => {
         $("#" + prop).checked = $("#" + prop).disabled = !!old?.[prop];
     }
     estimate();
+    if (
+      s.version === 3 &&
+      screen === "build" &&
+      ["origin", "end"].includes(el.id)
+    )
+      map.survey(alignmentChoices(s, a, b));
   }
 });
 aside.addEventListener("input", (e) => {
@@ -926,6 +964,7 @@ function frame(now) {
     from: screen === "build" ? a : null,
     hover: screen === "build" && b >= 0 ? b : null,
     draft: screen === "build" ? $("#alignment")?.value : undefined,
+    playing: !!speed,
     overlay,
     follow,
     cinematic,

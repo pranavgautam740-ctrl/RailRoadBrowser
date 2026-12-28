@@ -25,6 +25,7 @@ const publicFiles = [
   "validate.js",
   "track.js",
   "valley.js",
+  "valley-art.js",
   "world.js",
 ];
 const assets = new Map();

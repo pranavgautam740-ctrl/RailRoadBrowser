@@ -630,3 +630,252 @@ dialog::backdrop {
 #objective > .secondary {
   margin: 0;
 }
+
+.valley {
+  --navy: #283831;
+  --mid: #3b4e41;
+  --gold: #ead19a;
+  --paper: #f5eedf;
+  --ink: #2c3930;
+  --green: #425941;
+  --muted: #5e6657;
+  --line: #d8ceba;
+  --shadow: 0 3px 12px #25312749;
+}
+.valley header {
+  height: 43px;
+  gap: 14px;
+  padding: 0 15px;
+  border-bottom: 1px solid #182e26;
+  box-shadow: 0 1px 8px #263a2d4d;
+}
+.valley .brand {
+  font-size: 22px;
+  gap: 7px;
+  padding-right: 2px;
+}
+.valley .brand img {
+  width: 24px;
+}
+.valley .brand small,
+.valley #stats .stat:not(:first-child),
+.valley #date .icon {
+  display: none;
+}
+.valley #stats {
+  padding-left: 15px;
+}
+.valley .stat,
+.valley .stat span {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.valley .stat .icon {
+  display: none;
+}
+.valley .stat small {
+  color: #d0d5bf;
+  font-size: 9px;
+  margin: 0;
+}
+.valley .clock {
+  gap: 9px;
+}
+.valley #date {
+  font-size: 13px;
+}
+.valley #pace {
+  padding: 1px;
+  gap: 1px;
+  border-radius: 6px;
+  border-color: #a9b39c4d;
+  background: #202f28;
+}
+.valley #pace button,
+.valley #menu button {
+  width: 29px;
+  height: 27px;
+  padding: 0;
+  font-size: 12px;
+}
+.valley #pace .icon,
+.valley #menu .icon {
+  width: 15px;
+  height: 15px;
+}
+.valley #menu {
+  padding-left: 8px;
+  gap: 1px;
+}
+.valley nav,
+.valley #tools,
+.valley #region {
+  background: #26382ff7;
+  border-color: #e0dec863;
+  border-radius: 8px;
+}
+.valley nav,
+.valley:has(aside:not([hidden])) nav {
+  bottom: 15px;
+  left: 15px;
+  transform: none;
+  padding: 3px;
+  gap: 1px;
+}
+.valley nav button {
+  flex-direction: row;
+  min-width: 0;
+  width: 35px;
+  height: 34px;
+  padding: 0;
+  border-radius: 5px;
+}
+.valley nav .survey-tool,
+.valley nav:has(.active) .survey-tool:not(.active) {
+  width: auto;
+  background: var(--gold);
+  color: var(--navy);
+  padding: 0 12px;
+  gap: 7px;
+  margin-right: 3px;
+}
+.valley nav .survey-tool .icon,
+.valley nav:has(.active) .survey-tool:not(.active) .icon {
+  color: var(--navy);
+}
+.valley nav .survey-tool:hover,
+.valley nav .survey-tool.active {
+  background: #f2dfb5;
+}
+.valley nav .icon,
+.valley #tools .icon {
+  width: 17px;
+  height: 17px;
+}
+.valley .nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.valley #tools {
+  bottom: 15px;
+  right: 15px;
+  flex-direction: row;
+  padding: 3px;
+}
+.valley #tools button {
+  border: 0;
+  width: 32px;
+  height: 34px;
+  padding: 0;
+  border-radius: 5px;
+}
+.valley #region {
+  left: 16px;
+  top: 14px;
+  bottom: auto;
+  gap: 6px;
+  padding: 4px 10px;
+  font:
+    600 14px Georgia,
+    serif;
+  border-radius: 5px;
+}
+.valley #region .icon {
+  width: 15px;
+  height: 15px;
+}
+.valley #objective {
+  top: auto;
+  bottom: 65px;
+  left: 16px;
+  border-radius: 7px;
+  width: min(250px, calc(100% - 32px));
+  padding: 6px 9px;
+}
+.valley #objective:has(> .secondary:only-child) {
+  width: max-content;
+}
+.valley #objective > .secondary {
+  padding: 3px 9px;
+  border-color: transparent;
+  width: auto;
+  font-size: 13px;
+}
+.valley aside {
+  width: min(330px, 100% - 26px);
+  top: 13px;
+  right: 13px;
+  max-height: calc(100% - 26px);
+  padding: 0 13px 13px;
+  border: 1px solid #d4c6a9;
+  border-radius: 9px;
+}
+.valley aside .heading {
+  padding: 11px 0 9px;
+  margin-bottom: 8px;
+}
+.valley aside h1 {
+  font-size: 23px;
+}
+.valley aside label {
+  margin: 6px 0;
+  font-size: 12px;
+}
+.valley aside p,
+.valley aside .note {
+  font-size: 12px;
+}
+.valley aside select,
+.valley aside input:not([type="checkbox"]) {
+  padding: 6px 7px;
+  border-radius: 4px;
+}
+.valley aside .card,
+.valley aside .note {
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: 6px;
+}
+.valley aside .card .spread {
+  margin: 3px 0;
+  font-size: 13px;
+}
+.valley aside .primary,
+.valley aside .secondary {
+  padding: 7px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.valley #toast {
+  bottom: 63px;
+  padding: 7px 11px;
+  border-radius: 5px;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .valley header {
+    gap: 5px;
+    padding: 0 6px;
+  }
+  .valley .brand img,
+  .valley .stat small,
+  .valley #date {
+    display: none;
+  }
+  .valley #stats,
+  .valley #menu {
+    padding-left: 5px;
+  }
+  .valley nav button {
+    width: 29px;
+  }
+  .valley #tools {
+    bottom: 62px;
+  }
+}

@@ -1,4 +1,12 @@
-import { scenery, valleyScenery } from "./scenery.js";
+import { scenery } from "./scenery.js";
+import {
+  drawValleyTrain,
+  millSails,
+  platform,
+  project,
+  valleyScenery,
+  waterLight,
+} from "./valley-art.js";
 import { alignmentChoices } from "./operations.js";
 import { blockKm, metersPerUnit, trackPoint } from "./track.js";
 import { valleyTrack } from "./valley.js";
@@ -43,28 +51,40 @@ function stroke(c, color, w, dash = []) {
   c.stroke();
 }
 
+const projectedCurves = new WeakMap();
 function surveyedCurve(geometry) {
-  return {
+  if (projectedCurves.has(geometry)) return projectedCurves.get(geometry);
+  const points = geometry.points.map(project);
+  const curve = {
     length: geometry.length / metersPerUnit,
     point(t) {
-      return trackPoint(geometry, geometry.length * t);
+      const distance = geometry.length * t;
+      const a = project(trackPoint(geometry, distance - 4));
+      const b = project(trackPoint(geometry, distance + 4));
+      return {
+        ...project(trackPoint(geometry, distance)),
+        angle: Math.atan2(b.y - a.y, b.x - a.x),
+      };
     },
     trace(c) {
       c.beginPath();
-      geometry.points.forEach(({ x, y }, i) =>
-        i ? c.lineTo(x, y) : c.moveTo(x, y),
-      );
+      points.forEach(({ x, y }, i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     },
   };
+  projectedCurves.set(geometry, curve);
+  return curve;
 }
 
 function structure(c, geometry, start, end) {
   c.beginPath();
-  const a = trackPoint(geometry, start),
-    b = trackPoint(geometry, end);
+  const a = project(trackPoint(geometry, start)),
+    b = project(trackPoint(geometry, end));
   c.moveTo(a.x, a.y);
   for (const part of geometry.segments) {
-    if (part.start > start && part.start < end) c.lineTo(part.a.x, part.a.y);
+    if (part.start > start && part.start < end) {
+      const { x, y } = project(part.a);
+      c.lineTo(x, y);
+    }
   }
   c.lineTo(b.x, b.y);
   stroke(c, "#263c3e", 15);
@@ -74,12 +94,14 @@ function structure(c, geometry, start, end) {
 function engineering(c, geometry) {
   for (const { a, b, grade } of geometry.segments) {
     c.beginPath();
-    c.moveTo(a.x, a.y);
-    c.lineTo(b.x, b.y);
-    stroke(c, Math.abs(grade) >= 0.025 ? "#c45129" : "#ffe18a", 4);
+    const p = project(a),
+      q = project(b);
+    c.moveTo(p.x, p.y);
+    c.lineTo(q.x, q.y);
+    stroke(c, Math.abs(grade) >= 0.025 ? "#ce7246" : "#ead197", 3);
   }
   const marker = (distance, label, color) => {
-    const { x, y } = trackPoint(geometry, distance);
+    const { x, y } = project(trackPoint(geometry, distance));
     c.fillStyle = color;
     c.fillRect(x - 4, y - 4, 8, 8);
     if (!label) return;
@@ -113,8 +135,39 @@ function rails(c, curve, l, traffic, count) {
     const { geometry } = valleyTrack(l.alignment);
     for (const { start, end } of geometry.water)
       structure(c, geometry, start, end);
-    for (const { start, end, type } of geometry.junctions)
-      if (type === "over") structure(c, geometry, start, end);
+    for (const junction of geometry.junctions) {
+      if (junction.type !== "over") continue;
+      // Give the deck room for the exaggerated width of the lower track symbol.
+      const margin = (5 * metersPerUnit) / junction.sine;
+      structure(
+        c,
+        geometry,
+        Math.min(junction.start, junction.distance - margin),
+        Math.max(junction.end, junction.distance + margin),
+      );
+    }
+    curve.trace(c);
+    const gauge = l.double ? 10 : 6.5;
+    stroke(
+      c,
+      traffic
+        ? l.closed
+          ? "#9c4837"
+          : count
+            ? "#e0ac61"
+            : "#4f675a"
+        : "#5b5946",
+      gauge + 3,
+    );
+    stroke(c, "#a09479", gauge + 1);
+    stroke(c, "#584d3e", gauge + 1.2, [1.25, 2.8]);
+    stroke(c, "#e0d5ba", gauge - 1.4);
+    stroke(c, "#524d43", gauge - 3.2);
+    if (l.double) {
+      stroke(c, "#dcd3bc", 3.8);
+      stroke(c, "#504d40", 1.7);
+    }
+    return;
   } else if (l.bridge) {
     c.beginPath();
     let bridge = false;
@@ -334,10 +387,66 @@ function label(c, t, x, y, active, hover, overlay, traffic, compact, nearby) {
   return { left, top, w, h };
 }
 
+function landscapeLabel(c, town, id, x, y, active, overlay, traffic, nearby) {
+  const role = [
+    "Grain farm",
+    "Flour mill",
+    "Market town",
+    "Workshops",
+    "Timber halt",
+  ][id];
+  const caption =
+    overlay === "Supply"
+      ? town.product + " · " + town.stock
+      : overlay === "Traffic"
+        ? traffic + " trains"
+        : role;
+  c.font = (active ? "700 " : "600 ") + "15px Georgia, serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  const w = Math.max(78, c.measureText(town.name).width + 14);
+  const bounds = { left: x - w / 2, top: y - 11, w, h: 32 };
+  if (
+    !active &&
+    nearby.some(
+      (b) =>
+        bounds.left < b.left + b.w &&
+        bounds.left + w > b.left &&
+        bounds.top < b.top + b.h &&
+        bounds.top + bounds.h > b.top,
+    )
+  )
+    return null;
+  c.lineJoin = "round";
+  c.lineWidth = 2.5;
+  c.strokeStyle = active ? "#ead5a5" : "#d9d7b9";
+  c.fillStyle = "#273a32";
+  c.strokeText(town.name, x, y);
+  c.fillText(town.name, x, y);
+  c.font = "600 10.5px system-ui,sans-serif";
+  c.lineWidth = 2.5;
+  c.strokeText(caption, x, y + 16);
+  c.fillText(caption, x, y + 16);
+  return bounds;
+}
+
 export function createMap(canvas, onTown, onConnect) {
   const c = canvas.getContext("2d", { alpha: false });
   const camera = { x: 800, y: 490, zoom: 1 };
-  const home = () => Object.assign(camera, { x: 800, y: 490, zoom: 1 });
+  let transition;
+  const valleyHome = { x: 785, y: 480, zoom: 1.06 };
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  function go(next, smooth = true) {
+    if (smooth && world?.version === 3 && !reducedMotion.matches)
+      transition = { from: { ...camera }, to: next, start: performance.now() };
+    else {
+      transition = null;
+      Object.assign(camera, next);
+    }
+    dirty = true;
+  }
+  const home = () =>
+    go(world?.version === 3 ? valleyHome : { x: 800, y: 490, zoom: 1 });
   let map,
     world,
     key,
@@ -379,6 +488,26 @@ export function createMap(canvas, onTown, onConnect) {
   }
   function zoom(factor, at = { x: width / 2, y: height / 2 }) {
     if (!map) return;
+    if (world?.version === 3 && pointers.size !== 2) {
+      const p = location(at);
+      const zoom = clamp(
+        (transition?.to.zoom ?? camera.zoom) * factor,
+        0.8,
+        4.9,
+      );
+      const after = Math.max(
+        width / map.width,
+        height / map.height,
+        Math.min(width / 1610, height / 941) * zoom,
+      );
+      go({
+        x: p.x - (at.x - width / 2) / after,
+        y: p.y - (at.y - height / 2) / after,
+        zoom,
+      });
+      return;
+    }
+    transition = null;
     const p = location(at);
     camera.zoom = clamp(camera.zoom * factor, 0.75, 4.5);
     constrain();
@@ -390,8 +519,39 @@ export function createMap(canvas, onTown, onConnect) {
   function focus(id) {
     if (!world?.towns[id]) return;
     const { x, y } = world.towns[id];
-    Object.assign(camera, { x, y, zoom: Math.max(1.55, camera.zoom) });
+    go({ x, y, zoom: Math.max(1.55, camera.zoom) });
     constrain();
+  }
+  function survey(choices) {
+    if (!choices.length || !width || !height) return;
+    const points = choices.flatMap(({ geometry }) =>
+      geometry.points.map(project),
+    );
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => p.y);
+    const left = Math.min(...xs),
+      right = Math.max(...xs),
+      top = Math.min(...ys),
+      bottom = Math.max(...ys);
+    const occupied = Math.min(350, width * 0.36);
+    const usable = Math.max(140, width - occupied - 72);
+    const fit = Math.min(width / 1610, height / 941);
+    const zoom = clamp(
+      Math.min(
+        usable / (right - left + 155),
+        (height - 150) / (bottom - top + 135),
+      ) / fit,
+      1,
+      3.2,
+    );
+    go({
+      x: (left + right) / 2 + occupied / (2 * fit * zoom),
+      y: (top + bottom) / 2 - 18,
+      zoom,
+    });
+  }
+  function followZoom() {
+    go({ x: camera.x, y: camera.y, zoom: 2.52 });
   }
   function hit(point) {
     if (!world) return null;
@@ -440,6 +600,7 @@ export function createMap(canvas, onTown, onConnect) {
         drag.moved ||=
           Math.hypot(mouse.x - drag.start.x, mouse.y - drag.start.y) > 5;
         if (drag.id === null && drag.moved) {
+          transition = null;
           camera.x -= (mouse.x - last.x) / scale;
           camera.y -= (mouse.y - last.y) / scale;
           constrain();
@@ -491,13 +652,15 @@ export function createMap(canvas, onTown, onConnect) {
       cinematic = false,
       quality,
       draft,
+      playing = false,
     } = {},
   ) {
-    const worldKey = s.seed + ":" + s.region;
+    const isValley = s.version === 3;
+    const worldKey = isValley ? s.region : s.seed + ":" + s.region;
     if (worldKey !== key) {
-      map = s.version === 3 ? valleyScenery(s) : scenery(s);
+      map = isValley ? valleyScenery(s.towns) : scenery(s);
       key = worldKey;
-      home();
+      go(isValley ? valleyHome : { x: 800, y: 490, zoom: 1 }, false);
       dirty = true;
     }
     if (world !== s) {
@@ -517,6 +680,17 @@ export function createMap(canvas, onTown, onConnect) {
       dirty = true;
     }
     const clock = performance.now();
+    const animate = isValley && playing && !reducedMotion.matches;
+    const sceneTime = animate ? clock : dayTime;
+    if (transition) {
+      const progress = clamp((clock - transition.start) / 255, 0, 1);
+      const ease = 1 - (1 - progress) ** 3;
+      for (const key of ["x", "y", "zoom"])
+        camera[key] =
+          transition.from[key] +
+          (transition.to[key] - transition.from[key]) * ease;
+      if (progress === 1) transition = null;
+    }
     if (lastDay !== s.day) {
       duration =
         lastDay === s.day - 1 && s.trains.length
@@ -543,6 +717,7 @@ export function createMap(canvas, onTown, onConnect) {
       draft,
       overlay,
       follow,
+      playing,
       cinematic,
       hovered,
       camera.x,
@@ -552,7 +727,14 @@ export function createMap(canvas, onTown, onConnect) {
         .map((l) => [l.id, +l.closed, +l.electric, +l.double].join(":"))
         .join(),
     ].join("|");
-    if (!dirty && frame === lastFrame && duration === 0) return;
+    if (
+      !dirty &&
+      frame === lastFrame &&
+      duration === 0 &&
+      !animate &&
+      !transition
+    )
+      return;
     lastFrame = frame;
     dirty = false;
     constrain();
@@ -596,6 +778,10 @@ export function createMap(canvas, onTown, onConnect) {
     c.scale(scale, scale);
     c.translate(-camera.x, -camera.y);
     c.drawImage(map.canvas, -map.pad, -map.pad, map.width, map.height);
+    if (isValley) {
+      if (animate) waterLight(c, sceneTime);
+      millSails(c, sceneTime);
+    }
     for (const l of s.lines) {
       rails(c, routes.get(l), l, overlay === "Traffic", traffic.get(l));
       if (overlay === "Engineering" && l.alignment)
@@ -617,12 +803,12 @@ export function createMap(canvas, onTown, onConnect) {
       for (const track of choices) {
         const curve = surveyedCurve(track.geometry);
         curve.trace(c);
-        stroke(c, "#173c38", track === active ? 8 : 5);
+        stroke(c, "#263c34", track === active ? 5.4 : 3.9);
         stroke(
           c,
-          track === active ? "#ffcc55" : "#c4dbc7",
-          track === active ? 5 : 3,
-          [10, 6],
+          track === active ? "#edcd8f" : "#ced0ad",
+          track === active ? 2.9 : 1.9,
+          [7, 5],
         );
       }
       if (active && overlay === "Engineering") engineering(c, active.geometry);
@@ -631,8 +817,21 @@ export function createMap(canvas, onTown, onConnect) {
       stroke(c, "#173c38", 8);
       stroke(c, "#ffcc55", 5, [10, 6]);
     }
-    for (const town of s.towns) {
+    for (const [i, town] of s.towns.entries()) {
       if (!town.stations?.some(Boolean)) continue;
+      if (isValley) {
+        const line = s.lines.find((l) => l.a === i || l.b === i);
+        if (line) {
+          const survey = valleyTrack(line.alignment),
+            curve = routes.get(line);
+          platform(
+            c,
+            curve.point(survey.a === i ? 0 : 1),
+            town.stations[line.owner],
+          );
+        }
+        continue;
+      }
       c.fillStyle = "#192f37";
       c.beginPath();
       c.arc(town.x, town.y, 8, 0, Math.PI * 2);
@@ -642,13 +841,16 @@ export function createMap(canvas, onTown, onConnect) {
       c.fillRect(town.x - 4, town.y - 4, 8, 8);
     }
     for (const { curve, train, t, dir } of moving)
-      drawTrain(c, curve, train, t, dir, clock, scale);
+      if (isValley) drawValleyTrain(c, curve, train, t, dir, sceneTime);
+      else drawTrain(c, curve, train, t, dir, clock, scale);
     c.restore();
     labels = [];
     if (!cinematic)
       s.towns.forEach((town, id) => {
         const { x, y } = screen(town);
         if (x < -85 || x > width + 85 || y < -80 || y > height + 100) return;
+        if (isValley && (x < 33 || x > width - (from == null ? 38 : 365)))
+          return;
         const active = selected === id || origin === id;
         const highlight = hovered === id || hover === id;
         const count =
@@ -664,21 +866,33 @@ export function createMap(canvas, onTown, onConnect) {
           (top < 205 && x < 340 && town.x < 220 && town.y < 350)
         )
           top = y + yOffset + (tall ? 46 : 29);
-        const bounds = label(
-          c,
-          town,
-          x,
-          top,
-          active,
-          highlight,
-          overlay,
-          count,
-          scale < 0.68,
-          labels,
-        );
+        const bounds = isValley
+          ? landscapeLabel(
+              c,
+              town,
+              id,
+              x,
+              y - clamp(scale * (id === 1 ? 74 : 57), 40, 135),
+              active || highlight,
+              overlay,
+              count,
+              labels,
+            )
+          : label(
+              c,
+              town,
+              x,
+              top,
+              active,
+              highlight,
+              overlay,
+              count,
+              scale < 0.68,
+              labels,
+            );
         if (bounds) labels.push({ ...bounds, id });
       });
     if (clock - dayTime >= duration) duration = 0;
   }
-  return { render, zoom, home, focus };
+  return { render, zoom, home, focus, survey, followZoom };
 }
