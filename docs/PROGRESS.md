@@ -4,6 +4,25 @@
 
 This is a playable regional release. The complete studio brief remains open. Milestones 1–3 have a working foundation, 4–8 have partial coverage, 9 has a public deployment, and 10 has automated and agent review. No human playtest findings are claimed.
 
+## Player-first redesign (01–30)
+
+Task 01 set up `redesign/player-first` for a fresh design of the same original game. The user found the earlier release unsatisfactory across track building, trains, map, visual identity, economy, rivals and interface. The technical baseline below is a regression reference. The release design and assumptions in the remaining sections are open for reconsideration.
+
+**Protected baseline.** At setup, remote `main` and `feature/ironvale` both pointed to `06f72c7345ca0f8870d555b9ec19bd2a86d59c00`. The redesign starts at that commit. Remote `gh-pages` pointed to `acc2bccb889c0c20d63854d1c7808e7e29603c97`, whose commit names `470f0d0` as its source. That source is an ancestor of the redesign base. The published tree matches its web files apart from the service worker registration in `main.js` and the generated release additions. The release and its history stay in place.
+
+**Code and tests to carry forward where they fit.**
+
+- `web/main.js` and `web/sim.js` separate the foreground clock from deterministic day steps. Preserve pause on hide and load, zero progression while away, and tests for invalid commands and deterministic replay. The day scale and pacing are open.
+- `web/validate.js` checks integer cash reconciliation for each company's books, along with topology and block separation. `test/sim.test.js` provides fixtures for those invariants, railway operations and independently financed rivals. Prices, traffic, geometry and opponent behavior can change with the design.
+- `web/storage.js` bounds UTF-8 JSON imports, checks shape, migrates and validates state, and saves to IndexedDB with two generations in one transaction. Retain synthetic coverage for rejected imports, interrupted writes, recovery, and exact restoration. Decide redesign compatibility before changing formats. A hard kill can lose uncommitted progress, and concurrent tabs can overwrite saves.
+- `tools/build.js` enforces a static file allowlist and JavaScript syntax checks. `tools/offline.js` caches a complete release, and `tools/audit.py` screens the project and reachable history. Keep build, offline and release preflight checks with the regression suite.
+
+**Task 01 verification.** On Node 24, the static build and all 13 simulation tests passed. The three storage tests, offline subdirectory test and browser playthrough passed in isolated local Chrome using generated saves. The playthrough covered construction and upgrade, dispatch and earnings, and restoration of the exact saved cash and day, including offline reload. The local release preflight passed and npm audit reported zero known vulnerabilities. The Windows checkout uses CRLF for files stored as LF in Git. Default lint flagged 18 files, and `npm run lint -- --end-of-line auto` passed without changing them. The local harness mapped the tests' Chromium lookup to installed Chrome.
+
+The renderer benchmark recorded 60.0 animation callbacks per second with a 17 ms p95 interval at 1440 × 900 in its one-train fixture. The 2,000-train simulation benchmark took 0.74–0.85 ms per day. These checks leave first-session usability, longer-session enjoyment, economy balance, rival behavior and more demanding rendering workloads to be evaluated during the redesign.
+
+**Resume.** Wait for prompt 02. Verify the exact origin, clean checkout, current remote refs and branch ancestry as described in [AGENTS.md](../AGENTS.md). On a clean checkout with the branch verified, use `git switch redesign/player-first` if needed. Review any new remote commits before resuming. Use local builds and synthetic saves for verification. The release procedure below is historical context for this sequence.
+
 ## Design and architecture
 
 The aim is to fit a first operating railway into a short session and let the player grow into a network, factory owner or investor. Use readable paper-and-ink panels, gold selection highlights and detailed, oblique miniature scenery. Make costs explicit before a purchase. Keep initial orders easy and make advanced management optional. Nothing is earned by leaving the tab closed.
