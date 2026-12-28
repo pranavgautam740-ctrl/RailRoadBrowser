@@ -23,6 +23,12 @@ The renderer benchmark recorded 60.0 animation callbacks per second with a 17 ms
 
 **Resume.** Wait for prompt 02. Verify the exact origin, clean checkout, current remote refs and branch ancestry as described in [AGENTS.md](../AGENTS.md). On a clean checkout with the branch verified, use `git switch redesign/player-first` if needed. Review any new remote commits before resuming. Use local builds and synthetic saves for verification. The release procedure below is historical context for this sequence.
 
+### 02 · Opening diagnosis and design choice
+
+Reviewed the published Task 01 checkpoint at `1844014`. The [player-first design brief](REDESIGN.md) traces the current opening from its suggested town pair through construction, dispatch, delivery and reinvestment. It selects an oblique relief miniature with understated controls, legible track engineering and a delivery result the player can understand in context.
+
+Inspected regional, survey and train-follow views in isolated Chrome at 1440 × 900 using a fresh default Alpine game. The browser and deterministic simulation agreed on the first delivery of 36 grain on day 20, with $9,637 gross and $8,195 operating income after train costs and track upkeep. The model also showed both rivals serving their own lines by day 95. The Node 24 build, CRLF-compatible lint, 13 simulation tests, 3 storage tests, offline test, browser playthrough and local audit passed. Screenshots stayed local. The visual comparison is a design judgment based on the current build. Comparative rendering costs, first-time usability and long-session enjoyment remain untested.
+
 ## Design and architecture
 
 The aim is to fit a first operating railway into a short session and let the player grow into a network, factory owner or investor. Use readable paper-and-ink panels, gold selection highlights and detailed, oblique miniature scenery. Make costs explicit before a purchase. Keep initial orders easy and make advanced management optional. Nothing is earned by leaving the tab closed.
